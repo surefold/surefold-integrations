@@ -706,10 +706,12 @@ private fun lateralItem(tokens: List<Tok>, start: Int): Item {
     return if (item is Item.Ready && item.name.function) item else Item.Broken
 }
 
-/** `unnest(…) as x(a, b)`: the call, its alias and the alias's column list. */
+/** `unnest(…) [with ordinality] as x(a, b)`: the call, its alias and the alias's column list. */
 private fun functionItem(tokens: List<Tok>, dotted: Dotted): Item {
     val close = matchingClose(tokens, dotted.cursor) ?: return Item.Broken
-    return aliasedItem(tokens, close + 1, dotted.text)
+    val ordinal = tokens.getOrNull(close + 1)?.isWord("with") == true &&
+        tokens.getOrNull(close + 2)?.isWord("ordinality") == true
+    return aliasedItem(tokens, close + if (ordinal) 3 else 1, dotted.text)
 }
 
 /** The alias after a function call or derived table at [after], with the alias's column list. */
