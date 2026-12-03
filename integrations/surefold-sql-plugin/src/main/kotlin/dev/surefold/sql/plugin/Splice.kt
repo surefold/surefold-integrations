@@ -1,7 +1,15 @@
 package dev.surefold.sql.plugin
 
-/** The plugin's tenant options: [column] on every tenant table equals [predicate], the SQL that reads the tenant. */
-internal class Tenant(val column: String, val predicate: String)
+/**
+ * The plugin's tenant options: [column] on every tenant table equals [predicate], the SQL that reads the tenant.
+ * [untenanted] names the tables with no [column], written as a statement writes them (`users`, `public.plans`); case is
+ * ignored. It is a denylist: a table it does not name is spliced, and fails at runtime if it has no [column].
+ */
+internal class Tenant(val column: String, val predicate: String, untenanted: Collection<String> = emptyList()) {
+    private val untenanted = untenanted.map { it.lowercase() }.toSet()
+
+    fun scopes(table: String): Boolean = table.lowercase() !in untenanted
+}
 
 private const val UNNAMED = "a from or insert target is not a table the plugin can name"
 
@@ -223,7 +231,7 @@ private fun spliceOneSelect(tenant: Tenant, sql: String, tokens: List<Tok>, ctes
         is FromParse.Broken -> Splice.Broken(UNNAMED)
 
         is FromParse.Ready -> {
-            val names = parsed.names.stored(ctes)
+            val names = parsed.names.stored(tenant, ctes)
             if (names.isEmpty()) {
                 Splice.Ready(sql)
             } else {
@@ -248,7 +256,7 @@ private fun spliceUpdate(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
     }
     val parsed = extra as? FromParse.Ready ?: return Splice.Broken(UNNAMED)
     if (stopsAtSet(tokens, parsed.cursor)) return Splice.Broken(UNNAMED)
-    val names = (listOf(target.name) + parsed.names).stored(ctes)
+    val names = (listOf(target.name) + parsed.names).stored(tenant, ctes)
     if (names.isEmpty()) return Splice.Ready(sql)
     val where = findWord(tokens, set + 1, "where")
     val edits = scopedEdits(tenant, sql, names) { inner ->
@@ -279,7 +287,7 @@ private fun spliceDelete(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
     }
     val parsed = extra as? FromParse.Ready ?: return Splice.Broken(UNNAMED)
     if (stopsAtSet(tokens, parsed.cursor)) return Splice.Broken(UNNAMED)
-    val names = (listOf(target.name) + parsed.names).stored(ctes)
+    val names = (listOf(target.name) + parsed.names).stored(tenant, ctes)
     if (names.isEmpty()) return Splice.Ready(sql)
     val edits = scopedEdits(tenant, sql, names) { inner -> predicateEdit(tenant, sql, tokens, parsed.cursor, inner) }
     return Splice.Ready(apply(sql, edits))
@@ -292,6 +300,7 @@ private fun spliceInsert(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
     val open = tokens.getOrNull(target.cursor)
     if (open == null || open.text != "(" || open.depth != 0) return Splice.Broken(UNNAMED)
     val close = matchingClose(tokens, target.cursor) ?: return Splice.Broken(UNNAMED)
+    if (!tenant.scopes(target.name.table)) return spliceUntenantedInsert(tenant, sql, tokens, ctes, close + 1)
     val values = findWord(tokens, close + 1, "values")
     if (values != null) return spliceValues(tenant, sql, tokens, open.end, tokens[close].start, values)
     val select = findWord(tokens, close + 1, "select") ?: return Splice.Broken(UNNAMED)
@@ -338,6 +347,26 @@ private fun spliceInsertSelect(
     val at = tokens[select].start + shift
     val end = selectEnd + shift
     return Splice.Ready(withColumn.substring(0, at) + valued + withColumn.substring(end))
+}
+
+/** An insert into an untenanted table gets no tenant column, but the tables its select reads are still scoped. */
+private fun spliceUntenantedInsert(
+    tenant: Tenant,
+    sql: String,
+    tokens: List<Tok>,
+    ctes: Set<String>,
+    afterColumns: Int,
+): Splice {
+    if (findWord(tokens, afterColumns, "values") != null) return Splice.Ready(sql)
+    val select = findWord(tokens, afterColumns, "select") ?: return Splice.Broken(UNNAMED)
+    val start = tokens[select].start
+    val conflict = onConflictAt(tokens, select)?.let { tokens[it].start } ?: sql.length
+    // Before any trailing space, as in afterWhere: an added where goes before the space, not after it.
+    val end = start + sql.substring(start, conflict).trimEnd().length
+    return when (val spliced = spliceStatement(tenant, sql.substring(start, end), ctes)) {
+        is Splice.Broken -> spliced
+        is Splice.Ready -> Splice.Ready(sql.substring(0, start) + spliced.sql + sql.substring(end))
+    }
 }
 
 private tailrec fun onConflictAt(tokens: List<Tok>, from: Int): Int? {
@@ -502,8 +531,9 @@ private fun clauseStart(sql: String, tokens: List<Tok>, cursor: Int): Int =
 private fun predicate(tenant: Tenant, names: List<Named>): String =
     names.joinToString(" and ") { "${it.qualifier}.${tenant.column} = ${tenant.predicate}" }
 
-private fun List<Named>.stored(ctes: Set<String>): List<Named> = filter { name ->
-    !name.function && ctes.none { it.equals(name.table.substringAfterLast('.'), ignoreCase = true) }
+private fun List<Named>.stored(tenant: Tenant, ctes: Set<String>): List<Named> = filter { name ->
+    !name.function && tenant.scopes(name.table) &&
+        ctes.none { it.equals(name.table.substringAfterLast('.'), ignoreCase = true) }
 }
 
 private fun stopsAtSet(tokens: List<Tok>, cursor: Int): Boolean {

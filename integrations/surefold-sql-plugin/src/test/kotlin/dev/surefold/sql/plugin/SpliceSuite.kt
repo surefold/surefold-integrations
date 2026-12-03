@@ -236,6 +236,67 @@ object SpliceSuite : Suite() {
             valuesTuple("update p set a = ?", TENANT) shouldBe null
         }
 
+        test("a listed untenanted table is never scoped, and the tenant tables beside it still are") {
+            val join = "select s.id, u.name from sheets s join users u on u.id = s.user_id"
+            spliced("$join where s.day = ?", LISTED) shouldBe "$join where ${t("s")} and s.day = ?"
+            spliced("select s.id from sheets s left join public.plans p on p.id = s.plan_id", LISTED) shouldBe
+                "select s.id from sheets s left join public.plans p on p.id = s.plan_id where ${t("s")}"
+            spliced("select s.id from sheets s, tenants where tenants.id = s.tenant_id", LISTED) shouldBe
+                "select s.id from sheets s, tenants where ${t("s")} and tenants.id = s.tenant_id"
+            spliced("select id from users where id = ?", LISTED) shouldBe "select id from users where id = ?"
+            spliced("select id from USERS", LISTED) shouldBe "select id from USERS"
+            spliced("select id from public.plans", LISTED) shouldBe "select id from public.plans"
+        }
+
+        test("a listed table inside a lateral, a derived table, exists or a CTE body is not scoped") {
+            val lateral = "select s.id, n.name from sheets s join lateral (select u.name from users u " +
+                "where u.id = s.user_id) n on true"
+            spliced(lateral, LISTED) shouldBe "$lateral where ${t("s")}"
+            val derived = "select s.id from sheets s join (select id from tenants) k on k.id = s.tenant_id"
+            spliced(derived, LISTED) shouldBe "$derived where ${t("s")}"
+            val mixed = "select id from users join b on b.u = users.id"
+            spliced("select s.id from sheets s join ($mixed) k on true", LISTED) shouldBe
+                "select s.id from sheets s join ($mixed where ${t("b")}) k on true where ${t("s")}"
+            val exists = "exists (select 1 from users where users.id = sheets.user_id)"
+            spliced("select id from sheets where $exists", LISTED) shouldBe
+                "select id from sheets where ${t("sheets")} and $exists"
+            val cte = "with x as (select id from users) select s.id from sheets s join x on x.id = s.user_id"
+            spliced(cte, LISTED) shouldBe "$cte where ${t("s")}"
+        }
+
+        test("a listed table as an update, delete or insert target gets no tenant column") {
+            spliced("update users set name = ? where id = ?", LISTED) shouldBe "update users set name = ? where id = ?"
+            spliced("update users set n = 1 from sheets s where s.user_id = users.id", LISTED) shouldBe
+                "update users set n = 1 from sheets s where ${t("s")} and s.user_id = users.id"
+            spliced("delete from public.plans where id in (select plan_id from sheets)", LISTED) shouldBe
+                "delete from public.plans where id in (select plan_id from sheets where ${t("sheets")})"
+            spliced("insert into users (id, name) values (?, ?)", LISTED) shouldBe
+                "insert into users (id, name) values (?, ?)"
+            spliced("insert into users (id) select user_id from sheets on conflict do nothing", LISTED) shouldBe
+                "insert into users (id) select user_id from sheets where ${t("sheets")} on conflict do nothing"
+        }
+
+        test("a table that is not listed is spliced: the list names tables exactly as the statement does") {
+            spliced("select id from public.users", LISTED) shouldBe
+                "select id from public.users where ${t("public.users")}"
+            spliced("select id from plans", LISTED) shouldBe "select id from plans where ${t("plans")}"
+            spliced("select id from users_archive", LISTED) shouldBe
+                "select id from users_archive where ${t("users_archive")}"
+            spliced("insert into plans (id) values (?)", LISTED) shouldBe
+                "insert into plans (tenant_id, id) values ($CALL, ?)"
+        }
+
+        test("an empty list splices exactly as before") {
+            val statements = listOf(
+                "select s.id, u.name from sheets s join users u on u.id = s.user_id where s.day = ?",
+                "update users set n = 1 from sheets s where s.user_id = users.id",
+                "insert into users (id) select user_id from sheets on conflict do nothing",
+                "with x as (select id from users) select id from x",
+            )
+            statements.forEach { sql -> spliced(sql, Tenant("tenant_id", CALL, emptyList())) shouldBe spliced(sql) }
+            spliced("select id from users") shouldBe "select id from users where ${t("users")}"
+        }
+
         test("union arms are each scoped and keep the space before the set word") {
             spliced("select id from a where x = ? union select id from b") shouldBe
                 "select id from a where ${t("a")} and x = ? union select id from b where ${t("b")}"
@@ -249,9 +310,12 @@ private const val CALL = "app.current_tenant()"
 
 private val TENANT = Tenant("tenant_id", CALL)
 
+/** users, tenants and public.plans have no tenant column. A bare plans is another table. */
+private val LISTED = Tenant("tenant_id", CALL, listOf("users", "tenants", "public.plans"))
+
 private fun t(alias: String): String = "$alias.tenant_id = $CALL"
 
-private fun spliced(sql: String): String = when (val result = spliceTenant(TENANT, sql)) {
+private fun spliced(sql: String, tenant: Tenant = TENANT): String = when (val result = spliceTenant(tenant, sql)) {
     is Splice.Ready -> result.sql
     is Splice.Broken -> "refused: ${result.message}"
 }
