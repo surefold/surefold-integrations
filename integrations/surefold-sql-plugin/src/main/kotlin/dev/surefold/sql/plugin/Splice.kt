@@ -54,8 +54,9 @@ internal sealed interface Splice {
 internal fun spliceTenant(tenant: Tenant, sql: String): Splice = spliceDeep(tenant, sql, emptySet())
 
 /**
- * Splices every subquery (`in (select …)`, `exists (…)`, a scalar subquery in a select list or `set`) and then the
- * statement itself. A CTE body is left to [spliceWith], which knows which names it can see.
+ * Splices every subquery (`in (select …)`, `exists (…)`, a scalar subquery in a select list or `set`, a derived
+ * or lateral table in `from`) and then the statement itself. A CTE body is left to [spliceWith], which knows
+ * which names it can see.
  */
 private fun spliceDeep(tenant: Tenant, sql: String, ctes: Set<String>): Splice {
     val tokens = tokenize(sql) ?: return Splice.Broken(UNNAMED)
@@ -238,7 +239,7 @@ private fun spliceOneSelect(tenant: Tenant, sql: String, tokens: List<Tok>, ctes
 private fun spliceUpdate(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: Set<String>): Splice {
     val set = findWord(tokens, 0, "set") ?: return Splice.Broken(UNNAMED)
     val target = parseItem(tokens, 1)
-    if (target !is Item.Ready || target.cursor != set) return Splice.Broken(UNNAMED)
+    if (target !is Item.Ready || target.cursor != set || target.name.function) return Splice.Broken(UNNAMED)
     val from = findWord(tokens, set + 1, "from")
     val extra = if (from == null) {
         FromParse.Ready(emptyList(), set + 1)
@@ -269,7 +270,7 @@ private fun updateInsertAt(sql: String, tokens: List<Tok>, from: Int?, fromCurso
 private fun spliceDelete(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: Set<String>): Splice {
     val from = findWord(tokens, 0, "from") ?: return Splice.Broken(UNNAMED)
     val target = parseItem(tokens, from + 1)
-    if (target !is Item.Ready) return Splice.Broken(UNNAMED)
+    if (target !is Item.Ready || target.name.function) return Splice.Broken(UNNAMED)
     val using = tokens.getOrNull(target.cursor)
     val extra = if (using != null && using.isWord("using")) {
         parseFromList(tokens, target.cursor + 1)
@@ -511,7 +512,8 @@ private fun stopsAtSet(tokens: List<Tok>, cursor: Int): Boolean {
 }
 
 /**
- * [function] marks a set-returning function such as `unnest(?)`: it has no `tenant_id`, so nothing is spliced for it.
+ * [function] marks a from item with no `tenant_id` of its own, so nothing is spliced for it here: a set-returning
+ * function such as `unnest(?)`, or a derived table, whose own tables [spliceDeep] scoped inside it.
  * [on] is set for the table a left join may leave null: its predicate goes in that join's `on`, not `where`. */
 private class Named(val table: String, val qualifier: String, val on: OnSpan? = null, val function: Boolean = false)
 
@@ -633,6 +635,16 @@ private sealed interface Item {
 
 private fun parseItem(tokens: List<Tok>, start: Int, columnList: Boolean = false): Item {
     val token = tokens.getOrNull(start) ?: return Item.Broken
+    return when {
+        columnList -> tableItem(tokens, start, token, columnList = true)
+        token.symbol("(") -> derivedItem(tokens, start)
+        token.isWord("lateral") -> lateralItem(tokens, start + 1)
+        else -> tableItem(tokens, start, token, columnList = false)
+    }
+}
+
+/** A table, or a function call when [columnList] is false; with it, the parentheses are an insert's columns. */
+private fun tableItem(tokens: List<Tok>, start: Int, token: Tok, columnList: Boolean): Item {
     if (token.depth != 0 || !token.word || isReserved(token)) return Item.Broken
     val dotted = readDotted(tokens, token.text, start + 1)
     val next = tokens.getOrNull(dotted.cursor)
@@ -646,12 +658,33 @@ private fun parseItem(tokens: List<Tok>, start: Int, columnList: Boolean = false
     }
 }
 
+/**
+ * `(select …) as x(a, b)`: a derived table, already spliced inside by [spliceDeep]. Anything else in parentheses
+ * (`values`, a parenthesised join) holds tables nothing scopes, so it is refused.
+ */
+private fun derivedItem(tokens: List<Tok>, open: Int): Item {
+    val first = tokens.getOrNull(open + 1)
+    if (first == null || !first.word || first.text.lowercase() !in QUERY_START) return Item.Broken
+    val close = matchingClose(tokens, open) ?: return Item.Broken
+    return aliasedItem(tokens, close + 1, "(select)")
+}
+
+/** After `lateral`: a derived table or a set-returning function. A table there is not SQL, and is refused. */
+private fun lateralItem(tokens: List<Tok>, start: Int): Item {
+    if (tokens.getOrNull(start)?.isWord("lateral") == true) return Item.Broken
+    val item = parseItem(tokens, start)
+    return if (item is Item.Ready && item.name.function) item else Item.Broken
+}
+
 /** `unnest(…) as x(a, b)`: the call, its alias and the alias's column list. */
 private fun functionItem(tokens: List<Tok>, dotted: Dotted): Item {
-    // `lateral (select …)` is a derived table, refused as one, not a function named lateral.
-    if (dotted.text.equals("lateral", ignoreCase = true)) return Item.Broken
     val close = matchingClose(tokens, dotted.cursor) ?: return Item.Broken
-    return when (val alias = readAlias(tokens, close + 1)) {
+    return aliasedItem(tokens, close + 1, dotted.text)
+}
+
+/** The alias after a function call or derived table at [after], with the alias's column list. */
+private fun aliasedItem(tokens: List<Tok>, after: Int, text: String): Item =
+    when (val alias = readAlias(tokens, after)) {
         is Alias.Broken -> Item.Broken
 
         is Alias.Ready -> {
@@ -661,10 +694,9 @@ private fun functionItem(tokens: List<Tok>, dotted: Dotted): Item {
             } else {
                 alias.cursor
             }
-            Item.Ready(Named(dotted.text, alias.name ?: dotted.text, function = true), end)
+            Item.Ready(Named(text, alias.name ?: text, function = true), end)
         }
     }
-}
 
 private data class Dotted(val text: String, val cursor: Int)
 

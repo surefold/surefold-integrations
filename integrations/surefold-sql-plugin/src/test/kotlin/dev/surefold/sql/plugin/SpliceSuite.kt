@@ -129,9 +129,98 @@ object SpliceSuite : Suite() {
                 "select count(*) filter (where n > 1) from a where ${t("a")}"
         }
 
-        test("a derived table, lateral or an escaped string is refused, not left unscoped") {
-            refused("select id from (select id from a) r")
-            refused("select id from a cross join lateral (select id from b where b.a = a.id) l")
+        test("a lateral subquery is scoped inside, and its join's on is left as written") {
+            val lateral = "select h.id, live.starts from holds h join lateral (select min(rb.booked_from) as starts " +
+                "from resource_bookings rb where rb.hold_id = h.id) live on true where h.id = ?"
+            spliced(lateral) shouldBe
+                "select h.id, live.starts from holds h join lateral (select min(rb.booked_from) as starts " +
+                "from resource_bookings rb where ${t("rb")} and rb.hold_id = h.id) live on true " +
+                "where ${t("h")} and h.id = ?"
+            spliced("select id from a cross join lateral (select id from b where b.a = a.id) l") shouldBe
+                "select id from a cross join lateral (select id from b where ${t("b")} and b.a = a.id) l " +
+                "where ${t("a")}"
+            spliced("select a.id from a, lateral (select n from b where b.a = a.id) l") shouldBe
+                "select a.id from a, lateral (select n from b where ${t("b")} and b.a = a.id) l where ${t("a")}"
+        }
+
+        test("a left join lateral is scoped inside its subquery and nothing is added to its on") {
+            val bare = "select h.id from holds h left join lateral (select rb.x from rb where rb.h = h.id) l on true"
+            spliced(bare) shouldBe
+                "select h.id from holds h left join lateral (select rb.x from rb where ${t("rb")} and rb.h = h.id) " +
+                "l on true where ${t("h")}"
+            spliced(
+                "select h.id from holds h left join lateral (select min(rb.x) as starts from rb where rb.h = h.id) " +
+                    "l on l.starts is not null where h.n = ?",
+            ) shouldBe
+                "select h.id from holds h left join lateral (select min(rb.x) as starts from rb where ${t("rb")} and " +
+                "rb.h = h.id) l on l.starts is not null where ${t("h")} and h.n = ?"
+            spliced("select h.id from holds h left join (select id from b) x on x.id = h.id") shouldBe
+                "select h.id from holds h left join (select id from b where ${t("b")}) x on x.id = h.id where ${t("h")}"
+        }
+
+        test("a derived table is scoped in its own where, before its group by, and with or without an alias") {
+            spliced(
+                "select h.id, live.starts from holds h join (select rb.hold_id, min(rb.x) as starts " +
+                    "from resource_bookings rb group by rb.hold_id) live on live.hold_id = h.id",
+            ) shouldBe
+                "select h.id, live.starts from holds h join (select rb.hold_id, min(rb.x) as starts " +
+                "from resource_bookings rb where ${t("rb")} group by rb.hold_id) live on live.hold_id = h.id " +
+                "where ${t("h")}"
+            spliced("select id from (select id from a where x = ? or y = ?) as r(id)") shouldBe
+                "select id from (select id from a where ${t("a")} and ( x = ? or y = ?)) as r(id)"
+            spliced("select n from (select count(*) as n from a having count(*) > 1) r") shouldBe
+                "select n from (select count(*) as n from a where ${t("a")} having count(*) > 1) r"
+            spliced("select id from (select id from a)") shouldBe
+                "select id from (select id from a where ${t("a")})"
+            spliced("update a set n = r.n from (select id, n from b) r where r.id = a.id") shouldBe
+                "update a set n = r.n from (select id, n from b where ${t("b")}) r where ${t("a")} and r.id = a.id"
+            spliced("delete from a using (select id from b) r where r.id = a.id") shouldBe
+                "delete from a using (select id from b where ${t("b")}) r where ${t("a")} and r.id = a.id"
+        }
+
+        test("nested derived tables are each scoped at their own level, inside exists too") {
+            spliced(
+                "select h.id from holds h join lateral (select d.n from (select n from rb where rb.h = h.id) d " +
+                    "join c on c.n = d.n) l on true",
+            ) shouldBe
+                "select h.id from holds h join lateral (select d.n from (select n from rb where ${t("rb")} and " +
+                "rb.h = h.id) d join c on c.n = d.n where ${t("c")}) l on true where ${t("h")}"
+            spliced("select id from a where exists (select 1 from (select a_id from b) x where x.a_id = a.id)") shouldBe
+                "select id from a where ${t("a")} and exists (select 1 from (select a_id from b where ${t("b")}) x " +
+                "where x.a_id = a.id)"
+            spliced("with w as (select id from (select id from a) r) select id from w") shouldBe
+                "with w as (select id from (select id from a where ${t("a")}) r) select id from w"
+            spliced("with w as (select id from a) select id from (select id from w) r") shouldBe
+                "with w as (select id from a where ${t("a")}) select id from (select id from w) r"
+            spliced("select id from (with w as (select id from a) select id from w) r") shouldBe
+                "select id from (with w as (select id from a where ${t("a")}) select id from w) r"
+        }
+
+        test("a set-returning function stays unscoped inside a derived table or after lateral") {
+            spliced("select t from (select tag as t from unnest(?) as tag) r") shouldBe
+                "select t from (select tag as t from unnest(?) as tag) r"
+            spliced("select a.id from a join lateral unnest(a.tags) as tag on true") shouldBe
+                "select a.id from a join lateral unnest(a.tags) as tag on true where ${t("a")}"
+        }
+
+        test("a hand-written tenant predicate in a derived table is kept, and the splice adds its own") {
+            spliced("select id from (select id from b where b.tenant_id = $CALL) r") shouldBe
+                "select id from (select id from b where ${t("b")} and b.tenant_id = $CALL) r"
+        }
+
+        test("a from item the plugin cannot name, or a right or full join to a subquery, is still refused") {
+            refused("select id from (values (1), (2)) v")
+            refused("select id from (values (1)) as v(id)")
+            refused("select id from (a join b on b.id = a.id)")
+            refused("select id from ((select id from a)) r")
+            refused("select id from a right join lateral (select id from b) l on true")
+            refused("select id from a full join (select id from b) l on l.id = a.id")
+            refused("select id from a join lateral b on true")
+            refused("select id from a join lateral lateral (select id from b) l on true")
+            refused("select id from a where exists (select 1 from (values (1)) v)")
+            refused("delete from (select id from a) r")
+            refused("update (select id from a) r set n = 1")
+            refused("delete from unnest(?) as x")
             refused("select E'it\\'s' as t from a")
         }
 

@@ -6,6 +6,34 @@ import dev.surefold.junit.shouldBe
 /** The tenantColumn and tenantPredicate options: what a statement is spliced with, and the scope it defaults to. */
 object TenantOptionsSuite : Suite() {
     init {
+        test("a left join lateral and a derived table compile with every table spliced") {
+            val compiled = ok(
+                "lateral",
+                snippet(
+                    """
+                object Questions {
+                    fun first(id: java.util.UUID) = sql(
+                        "select h.id from holds h left join lateral (select min(rb.booked_from) as starts " +
+                            "from resource_bookings rb where rb.hold_id = h.id) live on true where h.id = ${'$'}id",
+                    )
+                    fun grouped() = sql(
+                        "select h.id from holds h join (select hold_id from resource_bookings group by hold_id) " +
+                            "live on live.hold_id = h.id",
+                    )
+                }
+                    """.trimIndent(),
+                ),
+            )
+            val lines = compiled.catalog.readText().lines()
+            val call = "app.current_tenant()"
+            val first = lines.first { it.startsWith("Questions.first ") }
+            first.contains("where rb.tenant_id = $call and rb.hold_id = h.id) live on true") shouldBe true
+            first.contains("where h.tenant_id = $call and h.id = ?") shouldBe true
+            val grouped = lines.first { it.startsWith("Questions.grouped ") }
+            grouped.contains("resource_bookings where resource_bookings.tenant_id = $call group by") shouldBe true
+            grouped.contains("where h.tenant_id = $call") shouldBe true
+        }
+
         test("the tenant options name the column and the predicate a tenant statement is spliced with") {
             val source = snippet(
                 """

@@ -444,7 +444,7 @@ object SqlPluginSuite : Suite() {
                 snippet(
                     """
                 object Questions {
-                    fun read() = sql("select id from (select id from resources) r")
+                    fun read() = sql("select id from (values (1)) as r(id)")
                 }
                     """.trimIndent(),
                 ),
