@@ -125,7 +125,8 @@ object SpliceSuite : Suite() {
             val keys = "unnest(a.keys) with ordinality k(n, ord)"
             spliced("select a.id from a join $keys on true where k.ord = ?") shouldBe
                 "select a.id from a join $keys on true where ${t("a")} and k.ord = ?"
-            val inner = "(select jsonb_agg(l.v order by l.n) from jsonb_array_elements(r.lines) with ordinality l(v, n))"
+            val inner = "(select jsonb_agg(l.v order by l.n) " +
+                "from jsonb_array_elements(r.lines) with ordinality l(v, n))"
             spliced("select $inner from r") shouldBe "select $inner from r where ${t("r")}"
             refused("select id from a with ordinality")
         }
