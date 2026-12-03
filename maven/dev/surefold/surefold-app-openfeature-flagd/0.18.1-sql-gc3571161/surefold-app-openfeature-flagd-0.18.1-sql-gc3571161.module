@@ -1,0 +1,144 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-app-openfeature-flagd",
+    "version": "0.18.1-sql-gc3571161",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app-openfeature",
+          "version": {
+            "requires": "0.18.1-sql-gc3571161"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app-typesafe",
+          "version": {
+            "requires": "0.18.1-sql-gc3571161"
+          }
+        },
+        {
+          "group": "dev.openfeature.contrib.providers",
+          "module": "flagd",
+          "version": {
+            "requires": "0.15.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-app-openfeature-flagd-0.18.1-sql-gc3571161.jar",
+          "url": "surefold-app-openfeature-flagd-0.18.1-sql-gc3571161.jar",
+          "size": 12887,
+          "sha512": "68c89f8332a7d7026c750cc7b691f18b9c59a44f56beec0a8f54480bc93878b3d52a9e25848f70921ac1c6f2bf17e5d2d874231d6e6206fe4aeb93865f5133c3",
+          "sha256": "f063fb6132093b10d604c9915539c1d53b145c12608904a8997646a6ef286732",
+          "sha1": "c451819c2b9f6edee8e6e57a0e462b75a8068569",
+          "md5": "9fdec8356d5bc099ee43c7ae70f5e1d5"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app-openfeature",
+          "version": {
+            "requires": "0.18.1-sql-gc3571161"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app-typesafe",
+          "version": {
+            "requires": "0.18.1-sql-gc3571161"
+          }
+        },
+        {
+          "group": "dev.openfeature.contrib.providers",
+          "module": "flagd",
+          "version": {
+            "requires": "0.15.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-app-openfeature-flagd-0.18.1-sql-gc3571161.jar",
+          "url": "surefold-app-openfeature-flagd-0.18.1-sql-gc3571161.jar",
+          "size": 12887,
+          "sha512": "68c89f8332a7d7026c750cc7b691f18b9c59a44f56beec0a8f54480bc93878b3d52a9e25848f70921ac1c6f2bf17e5d2d874231d6e6206fe4aeb93865f5133c3",
+          "sha256": "f063fb6132093b10d604c9915539c1d53b145c12608904a8997646a6ef286732",
+          "sha1": "c451819c2b9f6edee8e6e57a0e462b75a8068569",
+          "md5": "9fdec8356d5bc099ee43c7ae70f5e1d5"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-app-openfeature-flagd-0.18.1-sql-gc3571161-sources.jar",
+          "url": "surefold-app-openfeature-flagd-0.18.1-sql-gc3571161-sources.jar",
+          "size": 2476,
+          "sha512": "6a2d9ba6c7af8d437423d9ae1094c6ef566ad802568846d0fbfa3b0f19abd510141188bdd414e076f956787b924a83d0070e33b8e29c1fe22d51b33846223974",
+          "sha256": "7c0d72da5cb442f25354a954ab112766c2e3828b31bec8542931c17cd4e0eda2",
+          "sha1": "ff4395964fd950eac2c449139be6b528f316c5be",
+          "md5": "d123baa636d76d6b4691f84ade793747"
+        }
+      ]
+    }
+  ]
+}
