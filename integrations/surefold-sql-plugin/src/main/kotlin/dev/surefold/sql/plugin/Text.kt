@@ -161,41 +161,32 @@ private tailrec fun parts(raw: String, index: Int, depth: Int, start: Int, acc: 
 
 private val MAIN = setOf("select", "insert", "update", "delete")
 
+// Its only recursion is a direct self call, so tailrec compiles it to a loop: a long statement costs no stack.
 private tailrec fun mainKeyword(sql: String, index: Int = 0, depth: Int = 0, seenCte: Boolean = false): Int? {
     if (index >= sql.length) return null
-    return when (val char = sql[index]) {
-        '-', '/' -> commented(sql, index, depth, seenCte, char)
-        '\'' -> quotedStep(sql, index, depth, seenCte)
+    return when (sql[index]) {
         '(' -> mainKeyword(sql, index + 1, depth + 1, seenCte)
+
         ')' -> mainKeyword(sql, index + 1, depth - 1, seenCte || depth == 1)
-        else -> wordStep(sql, index, depth, seenCte, char)
+
+        else -> {
+            val next = skip(sql, index, depth) ?: return null
+            val main = seenCte && depth == 0 && sql.substring(index, next).lowercase() in MAIN
+            if (main) index else mainKeyword(sql, next, depth, seenCte)
+        }
     }
 }
 
-private fun commented(sql: String, index: Int, depth: Int, seenCte: Boolean, char: Char): Int? {
-    val line = char == '-' && sql.getOrNull(index + 1) == '-'
-    val block = char == '/' && sql.getOrNull(index + 1) == '*'
-    val next = when {
-        line -> lineEnd(sql, index)
-        block -> sql.indexOf("*/", index + 2).let { close -> if (close < 0) return null else close + 2 }
+/** Where the comment, quote, top-level word or single character at [index] ends; null if it never closes. */
+private fun skip(sql: String, index: Int, depth: Int): Int? {
+    val char = sql[index]
+    return when {
+        char == '-' && sql.getOrNull(index + 1) == '-' -> lineEnd(sql, index)
+        char == '/' && sql.getOrNull(index + 1) == '*' -> sql.indexOf("*/", index + 2).takeIf { it >= 0 }?.plus(2)
+        char == '\'' -> finishQuote(sql, index + 1)
+        depth == 0 && (char.isLetter() || char == '_') -> wordEnd(sql, index)
         else -> index + 1
     }
-    return mainKeyword(sql, next, depth, seenCte)
-}
-
-private fun quotedStep(sql: String, index: Int, depth: Int, seenCte: Boolean): Int? {
-    val end = finishQuote(sql, index + 1) ?: return null
-    return mainKeyword(sql, end, depth, seenCte)
-}
-
-private fun wordStep(sql: String, index: Int, depth: Int, seenCte: Boolean, char: Char): Int? {
-    val wordChar = char.isLetter() || char == '_'
-    if (char.isWhitespace() || depth != 0 || !wordChar) {
-        return mainKeyword(sql, index + 1, depth, seenCte)
-    }
-    val end = wordEnd(sql, index)
-    val word = sql.substring(index, end).lowercase()
-    return if (seenCte && word in MAIN) index else mainKeyword(sql, end, depth, seenCte)
 }
 
 private tailrec fun wordAtDepth(sql: String, word: String, index: Int = 0, depth: Int = 0): Int? {
