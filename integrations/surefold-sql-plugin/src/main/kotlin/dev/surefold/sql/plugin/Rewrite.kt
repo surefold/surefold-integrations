@@ -74,7 +74,9 @@ internal class SqlRewriter(
     private val tenantPredicate: String? = configuration.get(TENANT_PREDICATE)
 
     /** What a tenant statement is spliced with. Without both options, nothing is: statements are unscoped. */
-    private val tenant: Tenant? = tenantColumn?.let { column -> tenantPredicate?.let { Tenant(column, it) } }
+    private val tenant: Tenant? = tenantColumn?.let { column ->
+        tenantPredicate?.let { Tenant(column, it, configuration.getList(UNTENANTED_TABLES)) }
+    }
 
     /** Spec 0087 rule 6: what the target database accepts. Postgres unless the module names another. */
     private val dialect: PluginDialect = dialectOption?.let(::pluginDialect) ?: PluginDialect.Postgres

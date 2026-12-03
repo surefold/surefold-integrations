@@ -75,6 +75,34 @@ object TenantOptionsSuite : Suite() {
             )
         }
 
+        test("untenantedTable names a table no statement is spliced for, once per table") {
+            val source = snippet(
+                """
+            object Questions {
+                fun sheet(day: String) = sql(
+                    "select s.id from sheets s join users u on u.id = s.user_id " +
+                        "join public.plans p on p.id = s.plan_id where s.day = ${'$'}day",
+                )
+                fun owner() = sql("select t.id from tenants t join users u on u.id = t.owner_id")
+                fun bookings() = sql("select id from bookings")
+            }
+                """.trimIndent(),
+            )
+            val listed = TENANT_OPTIONS + listOf("users", "tenants", "public.plans").flatMap { table ->
+                listOf("-P", "plugin:dev.surefold.sql:untenantedTable=$table")
+            }
+            val catalog = ok("untenanted", source, tenant = listed).catalog.readText()
+            val call = "app.current_tenant()"
+            catalog.contains(
+                "Questions.sheet select s.id from sheets s join users u on u.id = s.user_id " +
+                    "join public.plans p on p.id = s.plan_id where s.tenant_id = $call and s.day = ?",
+            ) shouldBe true
+            val owner = "Questions.owner select t.id from tenants t join users u on u.id = t.owner_id"
+            catalog.lines().contains(owner) shouldBe true
+            val bookings = "Questions.bookings select id from bookings where bookings.tenant_id = $call"
+            catalog.contains(bookings) shouldBe true
+        }
+
         test("one tenant option without the other is refused") {
             val source = snippet("object Questions { fun one() = sql(\"select 1\", dev.surefold.sql.Scope.Unscoped) }")
             val needle = "tenantColumn and tenantPredicate are set together or not at all"
