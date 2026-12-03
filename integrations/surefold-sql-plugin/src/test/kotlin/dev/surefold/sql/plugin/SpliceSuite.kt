@@ -119,6 +119,18 @@ object SpliceSuite : Suite() {
                 "select a.id from a join unnest(?::uuid[]) as w(id) on w.id = a.id where ${t("a")}"
         }
 
+        test("a set-returning function with ordinality is read, its numbered column list included") {
+            val lines = "jsonb_array_elements(d.lines) with ordinality as e(v, at)"
+            spliced("select d.id, e.at from d, $lines") shouldBe "select d.id, e.at from d, $lines where ${t("d")}"
+            val keys = "unnest(a.keys) with ordinality k(n, ord)"
+            spliced("select a.id from a join $keys on true where k.ord = ?") shouldBe
+                "select a.id from a join $keys on true where ${t("a")} and k.ord = ?"
+            val inner = "(select jsonb_agg(l.v order by l.n) " +
+                "from jsonb_array_elements(r.lines) with ordinality l(v, n))"
+            spliced("select $inner from r") shouldBe "select $inner from r where ${t("r")}"
+            refused("select id from a with ordinality")
+        }
+
         test("text in comments, string literals and filter clauses is not read as SQL") {
             spliced("select id from a -- from b\nwhere x = ?") shouldBe
                 "select id from a -- from b\nwhere ${t("a")} and x = ?"
