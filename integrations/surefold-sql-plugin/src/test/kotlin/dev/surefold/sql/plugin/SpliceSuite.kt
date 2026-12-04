@@ -90,6 +90,13 @@ object SpliceSuite : Suite() {
                 "select id from a where ${t("a")} and x = 'this or that' and z = ?"
         }
 
+        test("a refusal quotes the item it cannot name, cut to forty characters") {
+            val refusal = "refused: a from or insert target is not a table the plugin can name: "
+            spliced("select id from (values (1)) as r(id)") shouldBe "$refusal(values (1)) as r(id)"
+            spliced("delete from a using (values (1)) as v(id) where a.id = v.id and a.kind = 'x'") shouldBe
+                "$refusal(values (1)) as v(id) where a.id = v.id ..."
+        }
+
         test("a right or full join, or a left join without on, is refused rather than guessed") {
             refused("select id from a right join b on b.id = a.id")
             refused("select id from a full outer join b on b.id = a.id")
