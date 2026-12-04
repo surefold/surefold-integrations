@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-app-pekko",
+    "version": "0.18.1-sql-gbe8b5c79",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app",
+          "version": {
+            "requires": "0.18.3-core-g1f0dcd01"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-actor-pekko",
+          "version": {
+            "requires": "0.18.1-sql-gbe8b5c79"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-app-pekko-0.18.1-sql-gbe8b5c79.jar",
+          "url": "surefold-app-pekko-0.18.1-sql-gbe8b5c79.jar",
+          "size": 12186,
+          "sha512": "ee58dcb0cbbd49d1846e721a39101680f419834b898f9548b956f27b7f611236f41491fb6743b8813014de2d88ff181fce1332e784a7cd1525e4d234ec9e7c5e",
+          "sha256": "bebccade18868c206af420b35cfcf7e49996c26968e9cbac73d5aac0f499e272",
+          "sha1": "476d3096a088c0a1acbb3facc18fa2f0f2ed295b",
+          "md5": "124ff26bed1ad66be256c61c2aade61c"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app",
+          "version": {
+            "requires": "0.18.3-core-g1f0dcd01"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-actor-pekko",
+          "version": {
+            "requires": "0.18.1-sql-gbe8b5c79"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-app-pekko-0.18.1-sql-gbe8b5c79.jar",
+          "url": "surefold-app-pekko-0.18.1-sql-gbe8b5c79.jar",
+          "size": 12186,
+          "sha512": "ee58dcb0cbbd49d1846e721a39101680f419834b898f9548b956f27b7f611236f41491fb6743b8813014de2d88ff181fce1332e784a7cd1525e4d234ec9e7c5e",
+          "sha256": "bebccade18868c206af420b35cfcf7e49996c26968e9cbac73d5aac0f499e272",
+          "sha1": "476d3096a088c0a1acbb3facc18fa2f0f2ed295b",
+          "md5": "124ff26bed1ad66be256c61c2aade61c"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-app-pekko-0.18.1-sql-gbe8b5c79-sources.jar",
+          "url": "surefold-app-pekko-0.18.1-sql-gbe8b5c79-sources.jar",
+          "size": 1494,
+          "sha512": "e5b4b0555e386b2804b2040e96003ef4a1d7ee9588782556cb149c439042d9937af37b8c72f0eebd5786d5ab567373c4030588785ce4d57c714d2c79078bcc3a",
+          "sha256": "8aac57ad88f331f202fc1a0398b12859e0c5a70002c6906646ee0e7c7caf44c5",
+          "sha1": "6ad4b5124e2e7038ab5d2dab118bc8d651a8f8ee",
+          "md5": "a1ed295369d0dd9d1d19689248c043b5"
+        }
+      ]
+    }
+  ]
+}
