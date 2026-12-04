@@ -13,6 +13,9 @@ internal class Tenant(val column: String, val predicate: String, untenanted: Col
 
 private const val UNNAMED = "a from or insert target is not a table the plugin can name"
 
+/** How much of the item the refusal quotes. */
+private const val QUOTED = 40
+
 private val CLAUSE = setOf(
     "where", "group", "order", "limit", "offset", "having", "union", "except", "intersect",
     "window", "for", "fetch", "returning", "set", "values", "select", "from", "into",
@@ -219,6 +222,14 @@ private fun spliceArms(tenant: Tenant, sql: String, tokens: List<Tok>, cut: Int,
     return Splice.Ready(left + gap + sql.substring(keyword.start, tokens[right].start) + rest)
 }
 
+/** The refusal for an item the plugin cannot name, quoting the statement from where that item starts. */
+private fun unnamed(sql: String, tokens: List<Tok>, at: Int): Splice.Broken {
+    val start = tokens.getOrNull(at)?.start ?: return Splice.Broken(UNNAMED)
+    val rest = sql.substring(start).replace(Regex("""\s+"""), " ")
+    val quoted = if (rest.length > QUOTED) rest.take(QUOTED) + "..." else rest
+    return Splice.Broken("$UNNAMED: $quoted")
+}
+
 private fun afterSetWord(tokens: List<Tok>, cut: Int): Int? {
     val next = tokens.getOrNull(cut + 1) ?: return null
     val start = if (next.isWord("all")) cut + 2 else cut + 1
@@ -228,7 +239,7 @@ private fun afterSetWord(tokens: List<Tok>, cut: Int): Int? {
 private fun spliceOneSelect(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: Set<String>): Splice {
     val from = findWord(tokens, 0, "from") ?: return Splice.Ready(sql)
     return when (val parsed = parseFromList(tokens, from + 1)) {
-        is FromParse.Broken -> Splice.Broken(UNNAMED)
+        is FromParse.Broken -> unnamed(sql, tokens, parsed.at)
 
         is FromParse.Ready -> {
             val names = parsed.names.stored(tenant, ctes)
@@ -247,14 +258,17 @@ private fun spliceOneSelect(tenant: Tenant, sql: String, tokens: List<Tok>, ctes
 private fun spliceUpdate(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: Set<String>): Splice {
     val set = findWord(tokens, 0, "set") ?: return Splice.Broken(UNNAMED)
     val target = parseItem(tokens, 1)
-    if (target !is Item.Ready || target.cursor != set || target.name.function) return Splice.Broken(UNNAMED)
+    if (target !is Item.Ready || target.cursor != set || target.name.function) return unnamed(sql, tokens, 1)
     val from = findWord(tokens, set + 1, "from")
     val extra = if (from == null) {
         FromParse.Ready(emptyList(), set + 1)
     } else {
         parseFromList(tokens, from + 1)
     }
-    val parsed = extra as? FromParse.Ready ?: return Splice.Broken(UNNAMED)
+    val parsed = when (extra) {
+        is FromParse.Broken -> return unnamed(sql, tokens, extra.at)
+        is FromParse.Ready -> extra
+    }
     if (stopsAtSet(tokens, parsed.cursor)) return Splice.Broken(UNNAMED)
     val names = (listOf(target.name) + parsed.names).stored(tenant, ctes)
     if (names.isEmpty()) return Splice.Ready(sql)
@@ -278,14 +292,17 @@ private fun updateInsertAt(sql: String, tokens: List<Tok>, from: Int?, fromCurso
 private fun spliceDelete(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: Set<String>): Splice {
     val from = findWord(tokens, 0, "from") ?: return Splice.Broken(UNNAMED)
     val target = parseItem(tokens, from + 1)
-    if (target !is Item.Ready || target.name.function) return Splice.Broken(UNNAMED)
+    if (target !is Item.Ready || target.name.function) return unnamed(sql, tokens, from + 1)
     val using = tokens.getOrNull(target.cursor)
     val extra = if (using != null && using.isWord("using")) {
         parseFromList(tokens, target.cursor + 1)
     } else {
         FromParse.Ready(emptyList(), target.cursor)
     }
-    val parsed = extra as? FromParse.Ready ?: return Splice.Broken(UNNAMED)
+    val parsed = when (extra) {
+        is FromParse.Broken -> return unnamed(sql, tokens, extra.at)
+        is FromParse.Ready -> extra
+    }
     if (stopsAtSet(tokens, parsed.cursor)) return Splice.Broken(UNNAMED)
     val names = (listOf(target.name) + parsed.names).stored(tenant, ctes)
     if (names.isEmpty()) return Splice.Ready(sql)
@@ -577,35 +594,36 @@ private fun onEdits(tenant: Tenant, sql: String, name: Named, on: OnSpan): List<
 private sealed interface FromParse {
     class Ready(val names: List<Named>, val cursor: Int) : FromParse
 
-    object Broken : FromParse
+    /** [at] is the token where the item the plugin could not name starts. */
+    class Broken(val at: Int) : FromParse
 }
 
 private fun parseFromList(tokens: List<Tok>, start: Int): FromParse {
     val first = parseItem(tokens, start)
-    if (first !is Item.Ready) return FromParse.Broken
+    if (first !is Item.Ready) return FromParse.Broken(start)
     return moreItems(tokens, first.cursor, listOf(first.name))
 }
 
 private tailrec fun moreItems(tokens: List<Tok>, cursor: Int, acc: List<Named>): FromParse {
     val token = tokens.getOrNull(cursor) ?: return FromParse.Ready(acc, cursor)
-    if (token.depth != 0) return FromParse.Broken
+    if (token.depth != 0) return FromParse.Broken(cursor)
     return when {
         token.text == "," -> {
             val item = parseItem(tokens, cursor + 1)
-            if (item !is Item.Ready) FromParse.Broken else moreItems(tokens, item.cursor, acc + item.name)
+            if (item !is Item.Ready) FromParse.Broken(cursor + 1) else moreItems(tokens, item.cursor, acc + item.name)
         }
 
         token.isWord("on") && tokens.getOrNull(cursor + 1)?.isWord("conflict") == true ->
             FromParse.Ready(acc, cursor)
 
         isJoinStart(token) -> when (val joined = joinedItem(tokens, cursor)) {
-            null -> FromParse.Broken
+            null -> FromParse.Broken(cursor)
             else -> moreItems(tokens, joined.second, acc + joined.first)
         }
 
         isClause(token) -> FromParse.Ready(acc, cursor)
 
-        else -> FromParse.Broken
+        else -> FromParse.Broken(cursor)
     }
 }
 

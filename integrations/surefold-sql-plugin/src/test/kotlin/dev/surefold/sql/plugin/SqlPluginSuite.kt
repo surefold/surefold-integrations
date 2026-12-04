@@ -448,7 +448,7 @@ object SqlPluginSuite : Suite() {
                 }
                     """.trimIndent(),
                 ),
-                "Questions.read: a from or insert target is not a table the plugin can name",
+                "Questions.read: a from or insert target is not a table the plugin can name: (values (1)) as r(id)",
             )
         }
 
