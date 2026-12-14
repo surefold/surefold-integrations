@@ -72,7 +72,7 @@ loads only into the compiler it was built against (surefold/surefold-core#1119, 
 
 `sql/move` runs far past ~200 lines because it is a move; the reviewable part is the diff against Doorlist's copy.
 
-## Kotlin 2.5 amendment (proposed, 14 December 2026; not approved)
+## Kotlin 2.5 amendment (approved by the owner, 14 December 2026)
 
 Kotlin 2.5.0 compiles a `when` differently, and the plugin's `when` rewrite failed on two shapes.
 Both fixes merged before this amendment was written; it records them so the spec matches the code.
