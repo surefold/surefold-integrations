@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-otel",
+    "version": "0.18.1-sql-g3d807060",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "io.opentelemetry",
+          "module": "opentelemetry-api",
+          "version": {
+            "requires": "1.67.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-otel-0.18.1-sql-g3d807060.jar",
+          "url": "surefold-otel-0.18.1-sql-g3d807060.jar",
+          "size": 13642,
+          "sha512": "1fb2d6c4d7ac71e49956db0a6a568a7ad68fc3d7d998754294d2418cbdaf1cb0e183060b12832f1f604c3ca2c3a1dda581942284477f0acb23ba8d876f6ee9b6",
+          "sha256": "323acac6812a90a17ff56a4b7e7a59e64d3db6dccff0f54ecc3ece16e46ea4ec",
+          "sha1": "2539b06e47e28531b776cc3f83225df165f9a83a",
+          "md5": "53495d355fdaf454b13f0486fd695a97"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "io.opentelemetry",
+          "module": "opentelemetry-api",
+          "version": {
+            "requires": "1.67.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-otel-0.18.1-sql-g3d807060.jar",
+          "url": "surefold-otel-0.18.1-sql-g3d807060.jar",
+          "size": 13642,
+          "sha512": "1fb2d6c4d7ac71e49956db0a6a568a7ad68fc3d7d998754294d2418cbdaf1cb0e183060b12832f1f604c3ca2c3a1dda581942284477f0acb23ba8d876f6ee9b6",
+          "sha256": "323acac6812a90a17ff56a4b7e7a59e64d3db6dccff0f54ecc3ece16e46ea4ec",
+          "sha1": "2539b06e47e28531b776cc3f83225df165f9a83a",
+          "md5": "53495d355fdaf454b13f0486fd695a97"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-otel-0.18.1-sql-g3d807060-sources.jar",
+          "url": "surefold-otel-0.18.1-sql-g3d807060-sources.jar",
+          "size": 4342,
+          "sha512": "0f8d309e439da839a4c328e379a5e8c30c1513dd7f63ed45d60f9ef4d258a249642b15206a0fe79fb48e061c8e9105b8f3a8ae15cb4782dc0adde4861cecf91f",
+          "sha256": "daf634b098c3c2efef223fe436cbe721f53b88b071dd152c2e26fb5ab2e4319f",
+          "sha1": "08c23ae640170caa5aea0073c79e936ae3824e14",
+          "md5": "4f2732cd8606c09f82f19ba0f540cc79"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-cluster-kubernetes",
+    "version": "0.18.1-sql-g3d807060",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-cluster",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "io.fabric8",
+          "module": "kubernetes-client-api",
+          "version": {
+            "requires": "7.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-cluster-kubernetes-0.18.1-sql-g3d807060.jar",
+          "url": "surefold-cluster-kubernetes-0.18.1-sql-g3d807060.jar",
+          "size": 13165,
+          "sha512": "bfec3258c7527c13f0fee3d13180cdd87c6b0ffffe246b90fffdf6c10aa7827be221877431c167edb15a5bf1cb84e69fdec42d343799a177a1c0ae41aa55551e",
+          "sha256": "f56f989df3b814e734b10f9d98dd5fe244ad4c6b5f796d7419b96823d332bd04",
+          "sha1": "41af2666ae3b78ab5f6a5a0ee1a8456ba619be5b",
+          "md5": "fe420226cf8013d211545d51d72e08fe"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-cluster",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "io.fabric8",
+          "module": "kubernetes-client-api",
+          "version": {
+            "requires": "7.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        },
+        {
+          "group": "io.fabric8",
+          "module": "kubernetes-client",
+          "version": {
+            "requires": "7.9.0"
+          },
+          "excludes": [
+            {
+              "group": "io.fabric8",
+              "module": "kubernetes-httpclient-vertx"
+            }
+          ]
+        },
+        {
+          "group": "io.fabric8",
+          "module": "kubernetes-httpclient-jdk",
+          "version": {
+            "requires": "7.9.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-cluster-kubernetes-0.18.1-sql-g3d807060.jar",
+          "url": "surefold-cluster-kubernetes-0.18.1-sql-g3d807060.jar",
+          "size": 13165,
+          "sha512": "bfec3258c7527c13f0fee3d13180cdd87c6b0ffffe246b90fffdf6c10aa7827be221877431c167edb15a5bf1cb84e69fdec42d343799a177a1c0ae41aa55551e",
+          "sha256": "f56f989df3b814e734b10f9d98dd5fe244ad4c6b5f796d7419b96823d332bd04",
+          "sha1": "41af2666ae3b78ab5f6a5a0ee1a8456ba619be5b",
+          "md5": "fe420226cf8013d211545d51d72e08fe"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-cluster-kubernetes-0.18.1-sql-g3d807060-sources.jar",
+          "url": "surefold-cluster-kubernetes-0.18.1-sql-g3d807060-sources.jar",
+          "size": 3352,
+          "sha512": "8833f2cfa19705552b2d66fb6e1cdbb3e711e90b8fe32bc9149a7e1e7b2861a39e3f858107632e000cb60898b9d0d6ac281f3c925ef245599f10be319150c1e3",
+          "sha256": "e8194686bcef6f4085dc112fac89d4d2919f063a6830bbfbe43d6daddeb8e52b",
+          "sha1": "fa12729ced8337e481bf9013cc4bb1ee92d0cd6d",
+          "md5": "a6e57fc9403e932fe37309c5fa32756d"
+        }
+      ]
+    }
+  ]
+}

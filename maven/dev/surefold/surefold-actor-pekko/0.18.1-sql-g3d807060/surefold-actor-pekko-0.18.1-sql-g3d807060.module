@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-actor-pekko",
+    "version": "0.18.1-sql-g3d807060",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-pekko",
+          "version": {
+            "requires": "0.18.1-sql-g3d807060"
+          }
+        },
+        {
+          "group": "org.apache.pekko",
+          "module": "pekko-actor-typed_2.13",
+          "version": {
+            "requires": "1.2.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-actor-pekko-0.18.1-sql-g3d807060.jar",
+          "url": "surefold-actor-pekko-0.18.1-sql-g3d807060.jar",
+          "size": 8443,
+          "sha512": "8f7284c49759dc937c58db1b8c9fcc1bcc00b5b00232ba074768df0c106231b97d75b444a9e5886ccd9f2c08266756617b325c69176e1164a6fa79d476dd4869",
+          "sha256": "da9285aa28a93ef880ade52df4343db8a58ad512eeb0e3cd21406c48ec4ebbb7",
+          "sha1": "288b323a38cae19a2e977db0cfa06f1fd1b758b3",
+          "md5": "b990417b7acb1bab1a1ee228ef6452d6"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-pekko",
+          "version": {
+            "requires": "0.18.1-sql-g3d807060"
+          }
+        },
+        {
+          "group": "org.apache.pekko",
+          "module": "pekko-actor-typed_2.13",
+          "version": {
+            "requires": "1.2.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-actor-pekko-0.18.1-sql-g3d807060.jar",
+          "url": "surefold-actor-pekko-0.18.1-sql-g3d807060.jar",
+          "size": 8443,
+          "sha512": "8f7284c49759dc937c58db1b8c9fcc1bcc00b5b00232ba074768df0c106231b97d75b444a9e5886ccd9f2c08266756617b325c69176e1164a6fa79d476dd4869",
+          "sha256": "da9285aa28a93ef880ade52df4343db8a58ad512eeb0e3cd21406c48ec4ebbb7",
+          "sha1": "288b323a38cae19a2e977db0cfa06f1fd1b758b3",
+          "md5": "b990417b7acb1bab1a1ee228ef6452d6"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-actor-pekko-0.18.1-sql-g3d807060-sources.jar",
+          "url": "surefold-actor-pekko-0.18.1-sql-g3d807060-sources.jar",
+          "size": 3037,
+          "sha512": "558c070bacd2406bd2725c43f31f78b18a2ca9969e9492386267e7e349eab0e341bef0a4711d685e3efd5c5827b37ed29383b219c1d314444f849fcfc174dc7b",
+          "sha256": "b9f86d163262c796867562ef7fdbb4d4e171af48c7994020a20217e8f2b7d349",
+          "sha1": "52f7ca2baaa10a254a421c7657604c0bd56f83af",
+          "md5": "0bffc2d819c40d17d0558560933e74ec"
+        }
+      ]
+    }
+  ]
+}
