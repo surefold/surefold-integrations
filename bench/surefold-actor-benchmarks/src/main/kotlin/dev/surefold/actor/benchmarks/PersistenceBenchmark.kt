@@ -184,7 +184,7 @@ private fun pekkoWallet(
 ): Behavior<ConsumerController.Delivery<PekkoPaying>> = Behaviors.setup { ctx ->
     start.tell(ConsumerController.Start(ctx.self))
     Behaviors.receiveMessage { delivery ->
-        when (val message = delivery.message()) {
+        when (val message: PekkoPaying = delivery.message()) {
             is PekkoPay -> handled.get().countDown()
             is PekkoLocate -> message.replyTo.tell(node)
         }

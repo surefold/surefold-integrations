@@ -276,7 +276,7 @@ private fun countRows(rows: java.sql.ResultSet): Either<SqlFailure, Int> = readR
 ).map { it.size }
 
 private fun <A> writeChunk(statement: PreparedStatement, rows: List<A>, codec: DbCodec<A>) {
-    rows.fold(1) { index, row ->
+    val _ = rows.fold(1) { index, row ->
         codec.write(statement, index, row)
         index + codec.placeholders
     }

@@ -115,7 +115,7 @@ private class DataCodec(
 
     override fun write(statement: PreparedStatement, index: Int, value: Any?) {
         val pieces = fields.map { it.get(value) }
-        parts.zip(pieces).fold(index) { at, (part, piece) ->
+        val _ = parts.zip(pieces).fold(index) { at, (part, piece) ->
             part.write(statement, at, piece)
             at + part.placeholders
         }

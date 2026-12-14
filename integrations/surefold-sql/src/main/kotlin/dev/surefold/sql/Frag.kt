@@ -30,7 +30,7 @@ class Frag internal constructor(
     val slots: Int = binds.sumOf { it.placeholders }
 
     internal fun bind(statement: PreparedStatement) {
-        binds.fold(1) { index, bind ->
+        val _ = binds.fold(1) { index, bind ->
             bind.write(statement, index)
             index + bind.placeholders
         }

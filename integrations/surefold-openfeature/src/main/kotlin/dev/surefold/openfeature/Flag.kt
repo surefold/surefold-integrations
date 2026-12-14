@@ -103,7 +103,7 @@ class Flag<A : Any> private constructor(
         @Suppress("TooGenericExceptionCaught") // as in decoded: whatever the caller's decode throws is a bad value
         private fun <A> failed(variant: Value, type: String?, decode: (Value) -> A): String? =
             try {
-                decode(variant)
+                val _ = decode(variant)
                 null
             } catch (thrown: Exception) {
                 val shown = if (variant.isString) "\"${variant.asString()}\"" else "${variant.asObject()}"

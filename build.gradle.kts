@@ -260,6 +260,13 @@ subprojects {
 
     if (name !in benchmarkModules) {
         apply(plugin = "org.jetbrains.kotlinx.kover")
+        // The coverage agent adds a boolean[] probe field to every class it loads. From Kotlin 2.5.0 the compiler reads
+        // its token classes' static fields by reflection and casts each to a token, so an instrumented compiler fails
+        // in its first file (`[Z cannot be cast to IElementType`) in the tests that compile in-process. Its classes are
+        // not ours to cover anyway.
+        extensions.configure<kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension> {
+            currentProject { instrumentation { excludedClasses.add("org.jetbrains.kotlin.*") } }
+        }
     }
 
     apply(plugin = "dev.detekt")

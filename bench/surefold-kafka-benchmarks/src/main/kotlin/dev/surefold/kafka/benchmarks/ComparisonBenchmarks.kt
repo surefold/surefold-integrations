@@ -38,7 +38,7 @@ private val POLL_TIMEOUT: Duration = Duration.ofMillis(100)
 
 /** A run that did not end `Done` would be measuring a different pipeline, so it stops the benchmark. */
 internal fun <E, R> CompletionStage<Exit<E, R>>.done(): R =
-    when (val exit = toCompletableFuture().join()) {
+    when (val exit: Exit<E, R> = toCompletableFuture().join()) {
         is Exit.Done -> exit.value
         is Exit.Failed -> error("the benchmark pipeline failed: ${exit.error}")
         is Exit.Died -> throw exit.cause
