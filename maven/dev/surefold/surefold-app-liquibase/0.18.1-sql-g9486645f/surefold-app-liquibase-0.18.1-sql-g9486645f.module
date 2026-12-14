@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-app-liquibase",
+    "version": "0.18.1-sql-g9486645f",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "org.liquibase",
+          "module": "liquibase-core",
+          "version": {
+            "requires": "4.32.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-app-liquibase-0.18.1-sql-g9486645f.jar",
+          "url": "surefold-app-liquibase-0.18.1-sql-g9486645f.jar",
+          "size": 9973,
+          "sha512": "c42a368343b2d9897dfec55f8fb3ce4ac099f9622c94641855eb85247fc29a1e525d4a06aadd50df405960bfebd5d645754986e81796990f70ae2529688f2f58",
+          "sha256": "4179595936f9dfd1458cd31ff154d26644bca075796689a8aa2171681e0c9f77",
+          "sha1": "fa78b662f3cb793bb058ddf734113a2f4c03cb68",
+          "md5": "3cc7e87487b375267822518adf8fb30a"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "org.liquibase",
+          "module": "liquibase-core",
+          "version": {
+            "requires": "4.32.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-app-liquibase-0.18.1-sql-g9486645f.jar",
+          "url": "surefold-app-liquibase-0.18.1-sql-g9486645f.jar",
+          "size": 9973,
+          "sha512": "c42a368343b2d9897dfec55f8fb3ce4ac099f9622c94641855eb85247fc29a1e525d4a06aadd50df405960bfebd5d645754986e81796990f70ae2529688f2f58",
+          "sha256": "4179595936f9dfd1458cd31ff154d26644bca075796689a8aa2171681e0c9f77",
+          "sha1": "fa78b662f3cb793bb058ddf734113a2f4c03cb68",
+          "md5": "3cc7e87487b375267822518adf8fb30a"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-app-liquibase-0.18.1-sql-g9486645f-sources.jar",
+          "url": "surefold-app-liquibase-0.18.1-sql-g9486645f-sources.jar",
+          "size": 1957,
+          "sha512": "07840e9b08a104cb9c497eae18825485a734265b421fb4d75a1a0d1bd56ba60d8977c49ced1640c463a08a4fe7dfb677a3eb61e53709279b8ff18098e5b9bb39",
+          "sha256": "633986af543bb374a50f1637d3ae27f9a94f23559a6f7ba4c597915f20af2c05",
+          "sha1": "58a027386f1f76e8fe68cf392cd73621853e28b8",
+          "md5": "cd4d5535b4751261638c4761407260d5"
+        }
+      ]
+    }
+  ]
+}

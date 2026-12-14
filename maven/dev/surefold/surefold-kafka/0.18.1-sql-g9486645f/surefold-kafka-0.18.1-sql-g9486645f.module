@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-kafka",
+    "version": "0.18.1-sql-g9486645f",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-stream",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "org.apache.kafka",
+          "module": "kafka-clients",
+          "version": {
+            "requires": "4.3.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-kafka-0.18.1-sql-g9486645f.jar",
+          "url": "surefold-kafka-0.18.1-sql-g9486645f.jar",
+          "size": 168113,
+          "sha512": "0ee75d2188577d661432ec0c8b06f1b8cc58c82ae41c314fc5392ee1922f5c2c33e581c3a58f804663a352c06c3707ebc7eaeadcf15b2aeec0567396cfdfaa17",
+          "sha256": "80e019d023d30044058f9ee7bffbd818c2526880b6afd2ea4caf6092f465f80b",
+          "sha1": "dc4680fccbda840ea8b12b697d5926c6a625b11b",
+          "md5": "a6d88f4135ea768131d65da5958b38b5"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-stream",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "org.apache.kafka",
+          "module": "kafka-clients",
+          "version": {
+            "requires": "4.3.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-kafka-0.18.1-sql-g9486645f.jar",
+          "url": "surefold-kafka-0.18.1-sql-g9486645f.jar",
+          "size": 168113,
+          "sha512": "0ee75d2188577d661432ec0c8b06f1b8cc58c82ae41c314fc5392ee1922f5c2c33e581c3a58f804663a352c06c3707ebc7eaeadcf15b2aeec0567396cfdfaa17",
+          "sha256": "80e019d023d30044058f9ee7bffbd818c2526880b6afd2ea4caf6092f465f80b",
+          "sha1": "dc4680fccbda840ea8b12b697d5926c6a625b11b",
+          "md5": "a6d88f4135ea768131d65da5958b38b5"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-kafka-0.18.1-sql-g9486645f-sources.jar",
+          "url": "surefold-kafka-0.18.1-sql-g9486645f-sources.jar",
+          "size": 35667,
+          "sha512": "325e0f1602f6870824d50aa8f2d012f1aa05595b409f5f9d905e2e75e4322cf8eda85c9c306b37f44c378e6e396a19cb990306d77e211567c412506d4ece7e66",
+          "sha256": "7bebbf9ceb803c50a980eb35283ccaa9fb297798ce5e92263b9836bff487c57d",
+          "sha1": "59fbc6e687a5c58b8676ef041aabf114e1851b12",
+          "md5": "21c73810c67a4b1688d311c7b7f88a5f"
+        }
+      ]
+    }
+  ]
+}
