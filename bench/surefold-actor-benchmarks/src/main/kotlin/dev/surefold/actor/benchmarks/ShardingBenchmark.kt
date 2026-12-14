@@ -59,7 +59,7 @@ private fun surefoldEntity(node: String): Behaviour<Shard, Unit, Nothing> = beha
     stay()
 }
 
-private fun pekkoEntity(node: String): Behavior<PekkoShard> = Behaviors.receiveMessage { message ->
+private fun pekkoEntity(node: String): Behavior<PekkoShard> = Behaviors.receiveMessage { message: PekkoShard ->
     when (message) {
         is PekkoBump -> bumped.get().countDown()
         is PekkoBounce -> message.replyTo.tell(message.n)

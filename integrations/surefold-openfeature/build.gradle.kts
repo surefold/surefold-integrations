@@ -23,3 +23,10 @@ tasks.test {
         },
     )
 }
+
+kotlin {
+    compilerOptions {
+        // `val _ =` compiles only under the checker; Kotlin's own switch for it warns, and warnings fail the build.
+        freeCompilerArgs.add("-Xreturn-value-checker=check")
+    }
+}
