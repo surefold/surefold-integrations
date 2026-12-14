@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-app-kotlinx",
+    "version": "0.18.1-sql-gf75727a1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app-typesafe",
+          "version": {
+            "requires": "0.18.1-sql-gf75727a1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-core",
+          "version": {
+            "requires": "1.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-app-kotlinx-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-app-kotlinx-0.18.1-sql-gf75727a1.jar",
+          "size": 29858,
+          "sha512": "1733f74085a1b84d5a0b95a5d32004eea93c8d431ce9c59eda7b49ab8305b2a9168202f8c10b74203eacb1b8b014a4094e0ff7aaa8c320171acd1aba8cd82789",
+          "sha256": "dd7acc42c5e2374855fd1eec7c01ade4465cba19e4e320ec8eb939de4d8b2610",
+          "sha1": "8e3e5000233d2bd26f4ffeccb713ff00c1722df5",
+          "md5": "d516951436786c4da63bf496294ac4a1"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app-typesafe",
+          "version": {
+            "requires": "0.18.1-sql-gf75727a1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-core",
+          "version": {
+            "requires": "1.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-app-kotlinx-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-app-kotlinx-0.18.1-sql-gf75727a1.jar",
+          "size": 29858,
+          "sha512": "1733f74085a1b84d5a0b95a5d32004eea93c8d431ce9c59eda7b49ab8305b2a9168202f8c10b74203eacb1b8b014a4094e0ff7aaa8c320171acd1aba8cd82789",
+          "sha256": "dd7acc42c5e2374855fd1eec7c01ade4465cba19e4e320ec8eb939de4d8b2610",
+          "sha1": "8e3e5000233d2bd26f4ffeccb713ff00c1722df5",
+          "md5": "d516951436786c4da63bf496294ac4a1"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-app-kotlinx-0.18.1-sql-gf75727a1-sources.jar",
+          "url": "surefold-app-kotlinx-0.18.1-sql-gf75727a1-sources.jar",
+          "size": 4625,
+          "sha512": "6c8d2dfd268e5e4f798f40475fdcc4616383d5a24dce0aadbfe5877f8ead3b6c8beda9fba47bc3accd50d2d4b6a5158d65312a17f779f9dbe0a2e38b54cc728e",
+          "sha256": "6c9cadbaa3708e640cbdd501436aa145eccbc8fef2cd519446c9c9f3ae758960",
+          "sha1": "ed04a96f35fa70cb0012729b1a21dce77798c103",
+          "md5": "76c9f21ad7563e8c3dd0162c8294e0e4"
+        }
+      ]
+    }
+  ]
+}

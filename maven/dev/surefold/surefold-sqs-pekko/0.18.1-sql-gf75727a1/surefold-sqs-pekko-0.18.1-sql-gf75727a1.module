@@ -1,0 +1,172 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-sqs-pekko",
+    "version": "0.18.1-sql-gf75727a1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-sqs",
+          "version": {
+            "requires": "0.18.1-sql-gf75727a1"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-stream-pekko",
+          "version": {
+            "requires": "0.18.1-sql-gf75727a1"
+          }
+        },
+        {
+          "group": "org.apache.pekko",
+          "module": "pekko-connectors-sqs_2.13",
+          "version": {
+            "requires": "1.3.0"
+          },
+          "excludes": [
+            {
+              "group": "software.amazon.awssdk",
+              "module": "apache-client"
+            },
+            {
+              "group": "software.amazon.awssdk",
+              "module": "netty-nio-client"
+            },
+            {
+              "group": "software.amazon.awssdk",
+              "module": "apache5-client"
+            }
+          ]
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-sqs-pekko-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-sqs-pekko-0.18.1-sql-gf75727a1.jar",
+          "size": 6201,
+          "sha512": "3f6f39db96640b0d1d39f35a165c7ba8f5d711fe48841c6dae1edcdf5d36b875e835abf80146cd7ab8b458f4a4f4862d31af500ba3f215841a609706b98db64f",
+          "sha256": "afe5c36ac268248763645ad2c67e712769f1633d3797783cea9d85d51f0e03b1",
+          "sha1": "858e1a15217a84b69f78dfe174c2d8747e7260b2",
+          "md5": "efa86e987a002b2b43ed2cec97dcafa0"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-sqs",
+          "version": {
+            "requires": "0.18.1-sql-gf75727a1"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-stream-pekko",
+          "version": {
+            "requires": "0.18.1-sql-gf75727a1"
+          }
+        },
+        {
+          "group": "org.apache.pekko",
+          "module": "pekko-connectors-sqs_2.13",
+          "version": {
+            "requires": "1.3.0"
+          },
+          "excludes": [
+            {
+              "group": "software.amazon.awssdk",
+              "module": "apache-client"
+            },
+            {
+              "group": "software.amazon.awssdk",
+              "module": "netty-nio-client"
+            },
+            {
+              "group": "software.amazon.awssdk",
+              "module": "apache5-client"
+            }
+          ]
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-sqs-pekko-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-sqs-pekko-0.18.1-sql-gf75727a1.jar",
+          "size": 6201,
+          "sha512": "3f6f39db96640b0d1d39f35a165c7ba8f5d711fe48841c6dae1edcdf5d36b875e835abf80146cd7ab8b458f4a4f4862d31af500ba3f215841a609706b98db64f",
+          "sha256": "afe5c36ac268248763645ad2c67e712769f1633d3797783cea9d85d51f0e03b1",
+          "sha1": "858e1a15217a84b69f78dfe174c2d8747e7260b2",
+          "md5": "efa86e987a002b2b43ed2cec97dcafa0"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-sqs-pekko-0.18.1-sql-gf75727a1-sources.jar",
+          "url": "surefold-sqs-pekko-0.18.1-sql-gf75727a1-sources.jar",
+          "size": 1942,
+          "sha512": "71fd83ffe4a9bd6105d15d3cde25a6148df4e8988a8ebe2f7924e300fb315fac1f1cf32fd5de3e3814379d9b82a800ccbc3edba47c15c704cdd0f541dae9a2f8",
+          "sha256": "41407917503d1e8f035521471c05fe4901ba0d3462ed6552f47e7246763682a5",
+          "sha1": "b124841803b014e0f51c5bd39e90843a1a386e6d",
+          "md5": "0555254ca20a45ee6bcb68fecf74b736"
+        }
+      ]
+    }
+  ]
+}

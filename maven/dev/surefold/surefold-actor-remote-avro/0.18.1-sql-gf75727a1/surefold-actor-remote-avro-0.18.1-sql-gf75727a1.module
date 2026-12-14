@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-actor-remote-avro",
+    "version": "0.18.1-sql-gf75727a1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-actor-remote",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "org.apache.avro",
+          "module": "avro",
+          "version": {
+            "requires": "1.12.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-actor-remote-avro-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-actor-remote-avro-0.18.1-sql-gf75727a1.jar",
+          "size": 9599,
+          "sha512": "43e898ebbb6761ec9d1c2bc297cbf1a3b3819b0104cb9ed591548e1e397657c36cb499aee522f7c4cf1f3a6c18ba1d96970e1a6992fd3e39384db3c4934de3a3",
+          "sha256": "4ba5fdae5fe14f8cb8037f57607a558e7706f3429a1a52bf93b0b7f343f7a795",
+          "sha1": "6a547bc9dea5bf7e7a108286a12ee33569a37a52",
+          "md5": "4cb324799bfc1e9160df8353b755d052"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-actor-remote",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "org.apache.avro",
+          "module": "avro",
+          "version": {
+            "requires": "1.12.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-actor-remote-avro-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-actor-remote-avro-0.18.1-sql-gf75727a1.jar",
+          "size": 9599,
+          "sha512": "43e898ebbb6761ec9d1c2bc297cbf1a3b3819b0104cb9ed591548e1e397657c36cb499aee522f7c4cf1f3a6c18ba1d96970e1a6992fd3e39384db3c4934de3a3",
+          "sha256": "4ba5fdae5fe14f8cb8037f57607a558e7706f3429a1a52bf93b0b7f343f7a795",
+          "sha1": "6a547bc9dea5bf7e7a108286a12ee33569a37a52",
+          "md5": "4cb324799bfc1e9160df8353b755d052"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-actor-remote-avro-0.18.1-sql-gf75727a1-sources.jar",
+          "url": "surefold-actor-remote-avro-0.18.1-sql-gf75727a1-sources.jar",
+          "size": 2450,
+          "sha512": "7d183a6566afa0d08e491ab0380fd76b12ad9d0942facbe5e0f1992742d71ba63f77d016d230863072a877161dc3ca59569c104810ceefccb5f9092b35914e77",
+          "sha256": "0d369a30fbd6f76dba99e0dd8f73580db13352c59c446d50621b7d9e8ae474ff",
+          "sha1": "64847613a8eef2e3b5127e51f3a710f5994b0c4e",
+          "md5": "c4d6da22291ad719946ef2da85d355e8"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-sql-plugin",
+    "version": "0.18.1-sql-gf75727a1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-sql-plugin-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-sql-plugin-0.18.1-sql-gf75727a1.jar",
+          "size": 167298,
+          "sha512": "ac3be2baf7ddb52eff90587f1761de04fa1417e61d798b2bac8501813583b8210d14ebb1a0ac2ecf3c5c2da42af28908fa902a23f31726a31ef176b7601691f3",
+          "sha256": "045c6957c0bed5c43abd3754372f64dcf06955123d776eaa5efed6786cab4ccd",
+          "sha1": "693a76173718dc972db918bebbc9a3463d698843",
+          "md5": "1d9e0136cc0eeb4ed37356f8517a07ab"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-sql-plugin-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-sql-plugin-0.18.1-sql-gf75727a1.jar",
+          "size": 167298,
+          "sha512": "ac3be2baf7ddb52eff90587f1761de04fa1417e61d798b2bac8501813583b8210d14ebb1a0ac2ecf3c5c2da42af28908fa902a23f31726a31ef176b7601691f3",
+          "sha256": "045c6957c0bed5c43abd3754372f64dcf06955123d776eaa5efed6786cab4ccd",
+          "sha1": "693a76173718dc972db918bebbc9a3463d698843",
+          "md5": "1d9e0136cc0eeb4ed37356f8517a07ab"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-sql-plugin-0.18.1-sql-gf75727a1-sources.jar",
+          "url": "surefold-sql-plugin-0.18.1-sql-gf75727a1-sources.jar",
+          "size": 31116,
+          "sha512": "ebc8a0f6f2334d489db10596ee176d6b547e25f73799f26a4ea2415f9685de8e2480f622f063ba60c3d9ff924f4a933244fc2240dbe46cb250b8a5821e67ba38",
+          "sha256": "f56a58b39cac64ae880d8f88a74991f63eb2d9f78554fe4c67ca270fc2eb8465",
+          "sha1": "67662f1f926dc059260319bb0b5c027d83f1b706",
+          "md5": "b7b53e4f0f90a513703e240d0cb45259"
+        }
+      ]
+    }
+  ]
+}

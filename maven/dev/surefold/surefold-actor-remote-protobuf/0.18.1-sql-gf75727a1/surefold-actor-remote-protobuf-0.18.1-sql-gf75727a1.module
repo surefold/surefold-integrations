@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-actor-remote-protobuf",
+    "version": "0.18.1-sql-gf75727a1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-actor-remote",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "com.google.protobuf",
+          "module": "protobuf-java",
+          "version": {
+            "requires": "4.36.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-actor-remote-protobuf-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-actor-remote-protobuf-0.18.1-sql-gf75727a1.jar",
+          "size": 11554,
+          "sha512": "b5f75331e11f4817cbeecff2481920afd8794eccf1cb7f88f2e0e88952ab812b5a907c23c7f3b2e5968097e81c79e66f0b7b6065be384eddbb2896e28a3a61bc",
+          "sha256": "91ec98a6e2de9b7bd571cc61c88355cd28adfdc249e2a8262fe0d92f8aa21bab",
+          "sha1": "d8e124ff19e0e895d5ce01eb50764cf3877b34f4",
+          "md5": "fa350cb2832701a9b9232425aefee03a"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-actor-remote",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "com.google.protobuf",
+          "module": "protobuf-java",
+          "version": {
+            "requires": "4.36.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-actor-remote-protobuf-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-actor-remote-protobuf-0.18.1-sql-gf75727a1.jar",
+          "size": 11554,
+          "sha512": "b5f75331e11f4817cbeecff2481920afd8794eccf1cb7f88f2e0e88952ab812b5a907c23c7f3b2e5968097e81c79e66f0b7b6065be384eddbb2896e28a3a61bc",
+          "sha256": "91ec98a6e2de9b7bd571cc61c88355cd28adfdc249e2a8262fe0d92f8aa21bab",
+          "sha1": "d8e124ff19e0e895d5ce01eb50764cf3877b34f4",
+          "md5": "fa350cb2832701a9b9232425aefee03a"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-actor-remote-protobuf-0.18.1-sql-gf75727a1-sources.jar",
+          "url": "surefold-actor-remote-protobuf-0.18.1-sql-gf75727a1-sources.jar",
+          "size": 2307,
+          "sha512": "439ddec703bafaa6f97634bcc7d801d06200c9fe7496c0bb3c3da448f726d24d87b253df962c3708e0223974ba613065c808ee61addae2746529ef215d143764",
+          "sha256": "b0ccbd407d5b31f28b63e88b6d0b0fe90ead846f7881357cd5a872073d39ec4e",
+          "sha1": "22367f3d41c81beb759d9c177e26a9f4dfd2084c",
+          "md5": "86322f3d29e6fc57b4977041cc1ce611"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-app-openfeature",
+    "version": "0.18.1-sql-gf75727a1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-openfeature",
+          "version": {
+            "requires": "0.18.1-sql-gf75727a1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-app-openfeature-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-app-openfeature-0.18.1-sql-gf75727a1.jar",
+          "size": 12467,
+          "sha512": "11e04725e0d276bfaf5d00ef59eefdb72986fb0c1662742cf5f337090edbb45d7cd894b377ffd25302fd84dc4123250e1d473069f419a72e8c9ee64f7debe43f",
+          "sha256": "cf667a84fade2a57f09e4d655467db19541f2998183586593e47cbed68f37d78",
+          "sha1": "319c733192d3083bb37a7f292739ec7c18571a87",
+          "md5": "5e4da462bae3ac7fa7cdee0e55c12d6b"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-openfeature",
+          "version": {
+            "requires": "0.18.1-sql-gf75727a1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-app-openfeature-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-app-openfeature-0.18.1-sql-gf75727a1.jar",
+          "size": 12467,
+          "sha512": "11e04725e0d276bfaf5d00ef59eefdb72986fb0c1662742cf5f337090edbb45d7cd894b377ffd25302fd84dc4123250e1d473069f419a72e8c9ee64f7debe43f",
+          "sha256": "cf667a84fade2a57f09e4d655467db19541f2998183586593e47cbed68f37d78",
+          "sha1": "319c733192d3083bb37a7f292739ec7c18571a87",
+          "md5": "5e4da462bae3ac7fa7cdee0e55c12d6b"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-app-openfeature-0.18.1-sql-gf75727a1-sources.jar",
+          "url": "surefold-app-openfeature-0.18.1-sql-gf75727a1-sources.jar",
+          "size": 2112,
+          "sha512": "15d99267cb923cebb941802d4bf4924b3ff923cf1e6d85500bde5615290c63bf6aed750715edfaa4883fa8043a251b2e6fd67b5630603c4e074bcdab5b8e60fc",
+          "sha256": "d5e05e9e66958bcf2a2d9b63c64d37431962f7ff7a687770b706d0c97ed72ca6",
+          "sha1": "e2c3faf22ad31c232c1bf2f1d7fca845eaff69fd",
+          "md5": "0e1fe373dd2785eef7c250759b8fae96"
+        }
+      ]
+    }
+  ]
+}

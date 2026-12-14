@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-micrometer",
+    "version": "0.18.1-sql-gf75727a1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "io.micrometer",
+          "module": "micrometer-core",
+          "version": {
+            "requires": "1.12.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-micrometer-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-micrometer-0.18.1-sql-gf75727a1.jar",
+          "size": 7054,
+          "sha512": "721526b38fb4be522a94362dba53d299e56525c481d4f39e4ec0864f236d6921df60c6edb781df4349d9d3503254a907ecaf9a2075854292d689367e74791829",
+          "sha256": "232cb32730ded4e3da34e306b9cb6b80eb0246a53e7d2d77052892c9b6adee71",
+          "sha1": "bb09ad376c51664a8da085cc4d89f286ca2f1342",
+          "md5": "009a4ab4ccd8bba33391863f5532ff5f"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "io.micrometer",
+          "module": "micrometer-core",
+          "version": {
+            "requires": "1.12.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-micrometer-0.18.1-sql-gf75727a1.jar",
+          "url": "surefold-micrometer-0.18.1-sql-gf75727a1.jar",
+          "size": 7054,
+          "sha512": "721526b38fb4be522a94362dba53d299e56525c481d4f39e4ec0864f236d6921df60c6edb781df4349d9d3503254a907ecaf9a2075854292d689367e74791829",
+          "sha256": "232cb32730ded4e3da34e306b9cb6b80eb0246a53e7d2d77052892c9b6adee71",
+          "sha1": "bb09ad376c51664a8da085cc4d89f286ca2f1342",
+          "md5": "009a4ab4ccd8bba33391863f5532ff5f"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-micrometer-0.18.1-sql-gf75727a1-sources.jar",
+          "url": "surefold-micrometer-0.18.1-sql-gf75727a1-sources.jar",
+          "size": 2406,
+          "sha512": "b5518bcf5da4b67e8da3398f6f320e59c0a516709d7dc54bd6053720ff71dd432c90a844059f13042e54d4b221f84636e5a444333657f96f6cc0eb0d21df39a9",
+          "sha256": "b217014828530ca5c099e03065659d843226462e3a05cd4e921be65433acaa7a",
+          "sha1": "6fd35a91bfba7b48aeb7009d1c3e3aa3ea7a48be",
+          "md5": "f4af1223093ae4abfc7e92ce9b54ebc3"
+        }
+      ]
+    }
+  ]
+}
