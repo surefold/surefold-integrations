@@ -56,7 +56,8 @@ tenant scope, as today.
 
 ## Stack
 
-Below the stack: core and this repository build with Kotlin 2.4.21, Doorlist's version, since a compiler plugin
+Below the stack: core and this repository build with Kotlin 2.4.21, Doorlist's version (2.5.0 since
+December 2026; see the amendment below), since a compiler plugin
 loads only into the compiler it was built against (surefold/surefold-core#1119, surefold/surefold-integrations#14).
 
 - [ ] **`sql/move`** — `surefold-sql` and `surefold-sql-plugin` with their tests, renamed, catalog path changed,
@@ -70,6 +71,25 @@ loads only into the compiler it was built against (surefold/surefold-core#1119, 
       set (error), each checking the compiled text or diagnostic.
 
 `sql/move` runs far past ~200 lines because it is a move; the reviewable part is the diff against Doorlist's copy.
+
+## Kotlin 2.5 amendment (approved by the owner, 14 December 2026)
+
+Kotlin 2.5.0 compiles a `when` differently, and the plugin's `when` rewrite failed on two shapes.
+Both fixes merged before this amendment was written; it records them so the spec matches the code.
+
+1. **A branch that cannot complete is left as it is.** 2.4 ended an exhaustive enum `when` with a call to
+   `noWhenBranchMatchedException`, which the plugin matched by name. 2.5 emits a plain `throw`, so the plugin found
+   a branch with no statement and failed with "the statement was not rewritten". Now any branch that is an `IrThrow`
+   or has type `Nothing` counts as the exhaustive else and is kept unrewritten. surefold/surefold-integrations#26.
+2. **A rewritten `when` takes its type from a branch that yields a statement.** The type came from the first branch,
+   so a `when` whose first branch throws was typed `Nothing` and failed at run time. Now it comes from the first
+   branch that is not an exhaustive else. surefold/surefold-integrations#27.
+
+Not doing: nothing else in the rewrite changes. The plugin is built for 2.5.0 only, since a compiler plugin loads
+only into the compiler it was built against.
+
+Done when: `BranchSuite` covers an exhaustive enum `when`, an `error(...)` else branch, and a throwing first
+branch, the last one invoking the compiled method. That is already true on `main` at 9486645.
 
 ## Acceptance
 
