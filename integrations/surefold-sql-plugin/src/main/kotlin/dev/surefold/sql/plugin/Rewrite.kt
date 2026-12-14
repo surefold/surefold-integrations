@@ -34,6 +34,7 @@ import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
 import org.jetbrains.kotlin.ir.expressions.IrGetValue
 import org.jetbrains.kotlin.ir.expressions.IrReturn
 import org.jetbrains.kotlin.ir.expressions.IrStringConcatenation
+import org.jetbrains.kotlin.ir.expressions.IrThrow
 import org.jetbrains.kotlin.ir.expressions.IrTypeOperatorCall
 import org.jetbrains.kotlin.ir.expressions.IrWhen
 import org.jetbrains.kotlin.ir.symbols.IrBindableSymbol
@@ -42,6 +43,7 @@ import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classFqName
 import org.jetbrains.kotlin.ir.types.classOrNull
+import org.jetbrains.kotlin.ir.types.isNothing
 import org.jetbrains.kotlin.ir.types.typeOrNull
 import org.jetbrains.kotlin.ir.types.withNullability
 import org.jetbrains.kotlin.ir.util.classId
@@ -983,11 +985,10 @@ private fun constantInt(body: IrBody?): Int? = when (body) {
     else -> null
 }
 
-private fun IrExpression.isExhaustiveElse(): Boolean {
-    val call = this as? IrCall ?: return false
-    val name = (call.symbol.owner as? IrDeclarationWithName)?.name?.asString()
-    return name == "noWhenBranchMatchedException"
-}
+// A branch that cannot complete yields no statement, so it is left as it is: the else Kotlin adds to a when over every
+// entry, whatever shape a compiler version gives it (2.5 stopped matching a noWhenBranchMatchedException call), and a
+// written `else -> error(…)` alike.
+private fun IrExpression.isExhaustiveElse(): Boolean = this is IrThrow || type.isNothing()
 
 private fun constantInt(expr: IrExpression?): Int? = when (expr) {
     is IrConst -> (expr.value as? Number)?.toInt()
