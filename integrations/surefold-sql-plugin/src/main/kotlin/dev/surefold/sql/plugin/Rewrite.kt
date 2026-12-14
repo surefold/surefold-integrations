@@ -324,8 +324,10 @@ internal class SqlRewriter(
                 follow(branch.result, call, data, returning) ?: return null
             }
         }
+        // The type comes from a branch that yields a statement: one that only throws is typed Nothing.
+        val typed = expr.branches.indices.firstOrNull { !expr.branches[it].result.isExhaustiveElse() } ?: return null
         expr.branches.forEachIndexed { index, branch -> branch.result = rewritten[index] }
-        expr.type = rewritten.first().type
+        expr.type = rewritten[typed].type
         return expr
     }
 
