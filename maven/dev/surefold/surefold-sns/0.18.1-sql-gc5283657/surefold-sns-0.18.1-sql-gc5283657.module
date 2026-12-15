@@ -1,0 +1,179 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-sns",
+    "version": "0.18.1-sql-gc5283657",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-stream",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-sqs",
+          "version": {
+            "requires": "0.18.1-sql-gc5283657"
+          }
+        },
+        {
+          "group": "software.amazon.awssdk",
+          "module": "sns",
+          "version": {
+            "requires": "2.55.6"
+          },
+          "excludes": [
+            {
+              "group": "software.amazon.awssdk",
+              "module": "apache-client"
+            },
+            {
+              "group": "software.amazon.awssdk",
+              "module": "netty-nio-client"
+            },
+            {
+              "group": "software.amazon.awssdk",
+              "module": "apache5-client"
+            }
+          ]
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-sns-0.18.1-sql-gc5283657.jar",
+          "url": "surefold-sns-0.18.1-sql-gc5283657.jar",
+          "size": 31098,
+          "sha512": "ca9dfe052545f0308c8c1673f55f7edbe01dae8ebc00765dad46ac8f78f3503dd3a6182758542bfbef192ea94f09186bd1cc4eebdd946b5ff8a69881ed36bea6",
+          "sha256": "042b2cd2e91a79b987db8a627eb69e8471ab7be8a1a94b50d2e3857708436566",
+          "sha1": "6934c05b4b8dbfb0644f2cb9e981989988bd98cf",
+          "md5": "e90d477059d8446398e998a06bf01f91"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "software.amazon.awssdk",
+          "module": "url-connection-client",
+          "version": {
+            "requires": "2.55.6"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-stream",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-sqs",
+          "version": {
+            "requires": "0.18.1-sql-gc5283657"
+          }
+        },
+        {
+          "group": "software.amazon.awssdk",
+          "module": "sns",
+          "version": {
+            "requires": "2.55.6"
+          },
+          "excludes": [
+            {
+              "group": "software.amazon.awssdk",
+              "module": "apache-client"
+            },
+            {
+              "group": "software.amazon.awssdk",
+              "module": "netty-nio-client"
+            },
+            {
+              "group": "software.amazon.awssdk",
+              "module": "apache5-client"
+            }
+          ]
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-sns-0.18.1-sql-gc5283657.jar",
+          "url": "surefold-sns-0.18.1-sql-gc5283657.jar",
+          "size": 31098,
+          "sha512": "ca9dfe052545f0308c8c1673f55f7edbe01dae8ebc00765dad46ac8f78f3503dd3a6182758542bfbef192ea94f09186bd1cc4eebdd946b5ff8a69881ed36bea6",
+          "sha256": "042b2cd2e91a79b987db8a627eb69e8471ab7be8a1a94b50d2e3857708436566",
+          "sha1": "6934c05b4b8dbfb0644f2cb9e981989988bd98cf",
+          "md5": "e90d477059d8446398e998a06bf01f91"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-sns-0.18.1-sql-gc5283657-sources.jar",
+          "url": "surefold-sns-0.18.1-sql-gc5283657-sources.jar",
+          "size": 5168,
+          "sha512": "49391bed19ec71746eef471728641f41aadc530b8684a6e1b5b7528a06e8fa5081adbe5c1e237ed2823e1b327e3c909c40869b426de51a22cdafe7cf40c5f28f",
+          "sha256": "090503749e499964bb7c7facc994de38319285ac04e521ea131426447a2cc9c2",
+          "sha1": "238082b7d18ae51fe1bc03790b7dbac627c518b8",
+          "md5": "ba1a6ca7383d3c3f0bd02d6c2dbc4714"
+        }
+      ]
+    }
+  ]
+}

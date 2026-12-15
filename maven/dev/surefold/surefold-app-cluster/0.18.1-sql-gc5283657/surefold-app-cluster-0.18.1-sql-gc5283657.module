@@ -1,0 +1,144 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-app-cluster",
+    "version": "0.18.1-sql-gc5283657",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app-actor",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app-typesafe",
+          "version": {
+            "requires": "0.18.1-sql-gc5283657"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-cluster",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-app-cluster-0.18.1-sql-gc5283657.jar",
+          "url": "surefold-app-cluster-0.18.1-sql-gc5283657.jar",
+          "size": 21288,
+          "sha512": "6b6b18f4ccc3bf9ebf23bad92b49936dda26a3286763d8818c1107e774d52fff3103ddc3dad34e02d430914da65d730f3c1949c7a84ba7067807fc50cb873901",
+          "sha256": "061718c1266523fd9e5114db9a2822373677cd85bfacf74da5f0fd664c864720",
+          "sha1": "dd1af9989012e1d6968990a1a7e6aea41400ef59",
+          "md5": "db3543d4e261a31f1fb32b348defe449"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app-actor",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-app-typesafe",
+          "version": {
+            "requires": "0.18.1-sql-gc5283657"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-cluster",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-app-cluster-0.18.1-sql-gc5283657.jar",
+          "url": "surefold-app-cluster-0.18.1-sql-gc5283657.jar",
+          "size": 21288,
+          "sha512": "6b6b18f4ccc3bf9ebf23bad92b49936dda26a3286763d8818c1107e774d52fff3103ddc3dad34e02d430914da65d730f3c1949c7a84ba7067807fc50cb873901",
+          "sha256": "061718c1266523fd9e5114db9a2822373677cd85bfacf74da5f0fd664c864720",
+          "sha1": "dd1af9989012e1d6968990a1a7e6aea41400ef59",
+          "md5": "db3543d4e261a31f1fb32b348defe449"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-app-cluster-0.18.1-sql-gc5283657-sources.jar",
+          "url": "surefold-app-cluster-0.18.1-sql-gc5283657-sources.jar",
+          "size": 3306,
+          "sha512": "4e407e14913c631d8f14d89ce01d225f88e76fff4476cf069c0705011b047d9c64b8b1b701f4ec64311ccc8a6b80da084ea4bc07e7b2f5ec694a5b42a4e88b64",
+          "sha256": "3d7cf73bdd5be407ba5be4b5399b7c7a31c120bb3bfaf3acceb8d2d2b93b9030",
+          "sha1": "e7c4d60bbcb91ba58c862e735c1f9c70ad81cab0",
+          "md5": "75606c32c9a34bebc61f2c95b6817fd8"
+        }
+      ]
+    }
+  ]
+}
