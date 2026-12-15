@@ -536,6 +536,34 @@ object SqlRuntimeSuite : Suite() {
             dir.toFile().deleteRecursively() shouldBe true
         }
 
+        test("one id in two installed catalogs is refused, even with the same SQL") {
+            val dirs = List(2) { Files.createTempDirectory("catalog") }
+            dirs.forEach { dir ->
+                val file = dir.resolve("META-INF/surefold/sql.catalog")
+                Files.createDirectories(file.parent)
+                Files.writeString(file, encodeCatalog(listOf("catalog.twice" to "select 'twice'")))
+            }
+            val urls = dirs.map { it.toUri().toURL() }
+            URLClassLoader(urls.toTypedArray(), null).use { loader ->
+                val refused = QueryRegistry.loadInstalled(loader).shouldBeLeft() as SqlFailure.Unexpected
+                refused.cause.message shouldBe "query id catalog.twice is in two catalogs"
+            }
+            QueryRegistry.all()[QueryId("catalog.twice")] shouldBe null
+            URLClassLoader(arrayOf(urls.first()), null).use { loader ->
+                QueryRegistry.loadInstalled(loader).shouldBeRight()
+                QueryRegistry.loadInstalled(loader).shouldBeRight()
+            }
+            dirs.forEach { it.toFile().deleteRecursively() shouldBe true }
+        }
+
+        test("the registry refuses a load that takes the process over its total") {
+            val before = QueryRegistry.all()
+            val many = (0..REGISTRY_LIMIT).associate { QueryId("total.$it") to "select $it" }
+            val refused = QueryRegistry.load(many).shouldBeLeft() as SqlFailure.Unexpected
+            refused.cause.message shouldBe "the query registry would exceed $REGISTRY_LIMIT entries"
+            QueryRegistry.all() shouldBe before
+        }
+
         test("a refusal is classified by the dialect in use, not by Postgres") {
             val dialect = TestDialect(classify = { error ->
                 if (error.sqlState == "X1") SqlFailure.Deadlock(error) else SqlFailure.Driver(error)

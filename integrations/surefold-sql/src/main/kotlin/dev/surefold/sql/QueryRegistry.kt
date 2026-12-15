@@ -4,7 +4,6 @@ import dev.surefold.Shared
 import dev.surefold.fail.Either
 import dev.surefold.fail.flatMap
 import dev.surefold.fail.left
-import dev.surefold.fail.map
 import dev.surefold.fail.mapLeft
 import dev.surefold.fail.right
 import java.net.URL
@@ -18,12 +17,13 @@ object QueryRegistry {
             val existing = current.byId[id]
             existing != null && existing != text
         }
-        if (conflict == null) {
-            current.plus(catalog) to Unit.right()
-        } else {
-            current to SqlFailure.Unexpected(
-                IllegalStateException("query id ${conflict.key.value} already has different SQL"),
-            ).left()
+        when {
+            conflict != null -> current to refused("query id ${conflict.key.value} already has different SQL")
+
+            (current.byId.keys + catalog.keys).size > REGISTRY_LIMIT ->
+                current to refused("the query registry would exceed $REGISTRY_LIMIT entries")
+
+            else -> current.plus(catalog) to Unit.right()
         }
     }
 
@@ -32,13 +32,16 @@ object QueryRegistry {
 
     fun all(): Map<QueryId, String> = entries.peek().byId
 
-    /** Loads every `META-INF/surefold/sql.catalog` visible to [loader]. Loading the same bytes twice is harmless. */
+    /**
+     * Loads every `META-INF/surefold/sql.catalog` visible to [loader]. Loading the same catalogs twice is harmless; one
+     * id in two of them is refused, since the second module's question would be counted as the first's.
+     */
     fun loadInstalled(loader: ClassLoader = Thread.currentThread().contextClassLoader): Either<SqlFailure, Unit> =
-        Either.catch { java.util.Collections.list(loader.getResources(CATALOG)) }
+        Either.catch { java.util.Collections.list(loader.getResources(CATALOG)).distinctBy { it.toString() } }
             .mapLeft { it.asSqlFailure() }
             .flatMap { urls ->
                 urls.fold(ok(emptyMap<QueryId, String>())) { acc, url ->
-                    acc.flatMap { soFar -> read(url).map { soFar + it } }
+                    acc.flatMap { soFar -> read(url).flatMap { more -> disjoint(soFar, more) } }
                 }.flatMap { load(it) }
             }
 }
@@ -50,6 +53,20 @@ private class Catalog(val byId: Map<QueryId, String>, val byText: Map<String, Qu
         more.entries.fold(byText) { index, (id, text) -> if (text in index) index else index + (text to id) },
     )
 }
+
+/** Every module's questions together. Each id is a metric label, so the total bounds the process's series. */
+internal const val REGISTRY_LIMIT = 4000
+
+private fun disjoint(
+    soFar: Map<QueryId, String>,
+    more: Map<QueryId, String>,
+): Either<SqlFailure, Map<QueryId, String>> = when (val twice = more.keys.firstOrNull { it in soFar }) {
+    null -> (soFar + more).right()
+    else -> refused("query id ${twice.value} is in two catalogs")
+}
+
+private fun refused(message: String): Either<SqlFailure, Nothing> =
+    SqlFailure.Unexpected(IllegalStateException(message)).left()
 
 internal const val CATALOG = "META-INF/surefold/sql.catalog"
 
