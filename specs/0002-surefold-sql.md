@@ -91,6 +91,19 @@ only into the compiler it was built against.
 Done when: `BranchSuite` covers an exhaustive enum `when`, an `error(...)` else branch, and a throwing first
 branch, the last one invoking the compiled method. That is already true on `main` at 9486645.
 
+## Several catalogs amendment (Doorlist spec 0210, stage 2, approved by its owner)
+
+Doorlist is splitting its store into Gradle modules, so one process now loads several `sql.catalog` files.
+
+1. **One id in two catalogs is refused at start, naming the id**, even when the SQL is the same: telemetry would
+   count one module's statement as the other's. `loadInstalled` answers `query id <id> is in two catalogs`.
+2. **The registry holds at most 4,000 entries in a process.** Each id is a metric label. The plugin's limit of 2,000
+   stays, and is per catalog.
+
+Not doing: no change to the catalog format, the plugin or `QueryRegistry.load`'s rule for different SQL under one id.
+
+Done when: `SqlRuntimeSuite` covers both refusals, and loading the same catalogs twice still succeeds.
+
 ## Acceptance
 
 ```bash
