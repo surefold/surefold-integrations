@@ -12,8 +12,11 @@ import java.sql.PreparedStatement
 import java.sql.ResultSet
 import java.sql.Statement
 
-/** One bound value: [write] starts at a 1-based index and covers [placeholders] slots. */
-class Bind(val placeholders: Int, val write: (PreparedStatement, Int) -> Unit)
+/**
+ * One bound value: [write] starts at a 1-based index and covers [placeholders] slots. A [table] is written into the
+ * statement's text instead, so its bind covers no slot.
+ */
+class Bind(val placeholders: Int, val table: SqlTable? = null, val write: (PreparedStatement, Int) -> Unit)
 
 /**
  * A rewritten statement. [sql] is the single-row prepared text the catalog stores. The plugin builds this;

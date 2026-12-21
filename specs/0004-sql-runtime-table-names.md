@@ -52,7 +52,7 @@ Recommended and chosen: the runtime type.
 
 ## Stack
 
-- [ ] **`sql/table-type`**: `SqlTable` with `of`, quoting and its refusals; a `Bind` that writes no placeholder.
+- [x] **`sql/table-type`**: `SqlTable` with `of`, quoting and its refusals; a `Bind` that writes no placeholder.
       Done when: `SqlTableSuite` covers valid, schema-qualified, mixed-case and each refused form.
 - [ ] **`sql/table-hole`**: the plugin accepts a `SqlTable` hole in the table positions and refuses it elsewhere;
       `Frag` expands the slot at execution; the catalog stores the marked template.
@@ -79,3 +79,8 @@ All answered by the owner, 21 December 2026, taking the drafted recommendations:
    column.
 3. **Aliases.** The tenant predicate names the alias when there is one, as fixed statements do.
 4. **Telemetry.** A run-time-table statement carries its id on the `Frag` and is never looked up by its expanded text.
+
+Raised while building `sql/table-type`, open:
+
+5. **Length.** Postgres cuts an identifier to 63 bytes, so two long names can reach the same table. Recommend refusing
+   a part over 63 characters in `SqlTable.of` (the input is ASCII, so characters are bytes).

@@ -1,0 +1,36 @@
+package dev.surefold.sql
+
+import dev.surefold.fail.Either
+import dev.surefold.fail.left
+import dev.surefold.fail.right
+
+/**
+ * A table chosen at run time, such as one read from the database catalogue. Minted only through [of], so the text a
+ * statement carries is a checked identifier, never request data. Whether the table exists is left to the database.
+ */
+@JvmInline
+value class SqlTable private constructor(
+    /** The name as Postgres reads it, each part in double quotes: `"public"."bookings"`. */
+    internal val quoted: String,
+) {
+    companion object {
+        private val PART = Regex("[A-Za-z0-9_]+")
+
+        /**
+         * A plain or schema-qualified name. Refuses an empty name or part, more than one dot, and any character
+         * outside letters, digits and underscore. Folds to lower case, as Postgres folds an unquoted name.
+         */
+        fun of(name: String): Either<SqlFailure, SqlTable> {
+            val parts = name.split('.')
+            return if (parts.size <= 2 && parts.all { PART.matches(it) }) {
+                SqlTable(parts.joinToString(".") { "\"${it.lowercase()}\"" }).right()
+            } else {
+                // The name may be request data, so the message does not repeat it into logs.
+                SqlFailure.Unexpected(IllegalArgumentException("not a table name")).left()
+            }
+        }
+    }
+}
+
+/** A table takes no `?`: its name is part of the statement's text, so its bind carries it and writes nothing. */
+fun tableBind(table: SqlTable): Bind = Bind(0, table) { _, _ -> }
