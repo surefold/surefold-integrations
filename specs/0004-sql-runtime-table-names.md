@@ -1,5 +1,7 @@
 # 0004 — surefold-sql: a table chosen at run time
 
+**Approved by the owner on 21 December 2026, taking the drafted recommendations.**
+
 ## Problem
 
 `sql(...)` splices only constant identifiers (`ident("orders")`); a table name held in a value fails to compile
@@ -46,7 +48,7 @@ into one statement per table. Every expansion would be checked when the code com
 tables would emit thousands of catalog entries, past the plugin's limit of 2,000 per catalog, and the set would
 have to be kept in step with the schema by hand. The runtime type keeps one id per statement and the tenant splice,
 and trades away only the compile-time check that the table exists, which the database makes anyway.
-Recommended: the runtime type.
+Recommended and chosen: the runtime type.
 
 ## Stack
 
@@ -59,7 +61,7 @@ Recommended: the runtime type.
 - [ ] **`sql/table-tenant`**: the tenant predicate is added at run time for a table slot, skipped for an
       untenanted table and for `Scope.Unscoped`.
       Done when: stories prove the spliced text for a tenant table, an untenanted one and an unscoped statement,
-      and that an insert into a tenant table gains the tenant column first.
+      and that an insert into a run-time table is refused unless the statement is `Scope.Unscoped`.
 
 ## Acceptance
 
@@ -69,12 +71,11 @@ Recommended: the runtime type.
 
 ## Open questions
 
-1. **Where does the run time learn the untenanted list?** The plugin knows it as an option. Recommended: the plugin
-   writes it into the module's catalog, and `QueryRegistry.loadInstalled` reads it.
-2. **Inserts into a run-time table.** The tenant column goes first for a fixed insert. With `insert into $table
-   select …`, should the splice add it, or should the statement be refused unless it is `Scope.Unscoped`?
-   Recommended: refuse unless unscoped, since a copy carries its own tenant column.
-3. **Aliases.** Is the tenant predicate written against the alias (`t.tenant_id`) or the table? Recommended:
-   the alias when there is one, as fixed statements do.
-4. **Telemetry on the expanded text.** Statements are found by their prepared text today. Recommended: a
-   run-time-table statement carries its id on the `Frag` and is never looked up by text.
+All answered by the owner, 21 December 2026, taking the drafted recommendations:
+
+1. **Untenanted list at run time.** The plugin writes it into the module's catalog; `QueryRegistry.loadInstalled`
+   reads it.
+2. **Inserts into a run-time table.** Refused unless the statement is `Scope.Unscoped`; a copy carries its own tenant
+   column.
+3. **Aliases.** The tenant predicate names the alias when there is one, as fixed statements do.
+4. **Telemetry.** A run-time-table statement carries its id on the `Frag` and is never looked up by its expanded text.
