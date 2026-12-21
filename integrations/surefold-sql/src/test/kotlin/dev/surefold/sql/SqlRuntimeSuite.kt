@@ -557,11 +557,11 @@ object SqlRuntimeSuite : Suite() {
         }
 
         test("the registry refuses a load that takes the process over its total") {
-            val before = QueryRegistry.all()
             val many = (0..REGISTRY_LIMIT).associate { QueryId("total.$it") to "select $it" }
             val refused = QueryRegistry.load(many).shouldBeLeft() as SqlFailure.Unexpected
             refused.cause.message shouldBe "the query registry would exceed $REGISTRY_LIMIT entries"
-            QueryRegistry.all() shouldBe before
+            // Other tests in this suite load into the same registry concurrently, so check only this load's ids.
+            QueryRegistry.all().keys.filter { it in many } shouldBe emptyList()
         }
 
         test("a refusal is classified by the dialect in use, not by Postgres") {
@@ -602,7 +602,7 @@ object SqlRuntimeSuite : Suite() {
         }
 
         test("the registry loads a catalog twice and refuses a changed statement") {
-            val text = File("build/generated/sql/test-catalog.txt").readText()
+            val text = File(System.getProperty("surefold.sql.testCatalog")).readText()
             val catalog = decodeCatalog(text).shouldBeRight()
             val booking = "select id from bookings ${whereTenant("bookings", "id = ?")}"
             catalog[QueryId("BookingSql.findSlot")] shouldBe booking

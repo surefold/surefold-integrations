@@ -24,12 +24,15 @@ tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileTestKotlin"
         "-P",
         "plugin:dev.surefold.sql:tenantPredicate=app.current_tenant()",
     )
+    // Declared so a compile restored from the build cache restores the catalog the tests read.
+    outputs.file(testCatalog).withPropertyName("sqlTestCatalog")
 }
 
 tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileKotlin") {
     compilerOptions.freeCompilerArgs.addAll(
         mainCatalog.map { file -> listOf("-P", "plugin:dev.surefold.sql:catalog=${file.asFile.absolutePath}") },
     )
+    outputs.file(mainCatalog).withPropertyName("sqlMainCatalog")
 }
 
 // The plugin writes the catalog beside the classes. The jar publishes it as a resource the registry loads.
@@ -48,6 +51,8 @@ tasks.named<ProcessResources>("processResources") {
 tasks.test {
     val mainRuntime = configurations.runtimeClasspath
     inputs.files(mainRuntime).withPropertyName("mainRuntimeClasspath")
+    inputs.file(testCatalog).withPropertyName("sqlTestCatalog")
+    systemProperty("surefold.sql.testCatalog", testCatalog.get().asFile.absolutePath)
     jvmArgumentProviders.add(
         CommandLineArgumentProvider {
             listOf("-Dsurefold.sql.runtimeClasspath=" + mainRuntime.get().joinToString(File.pathSeparator) { it.name })
