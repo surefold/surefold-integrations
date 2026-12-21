@@ -10,8 +10,11 @@ dependencies {
 }
 
 // The catalog the plugin writes while compiling. A rewritten call can be checked before it runs.
-val testCatalog = layout.buildDirectory.file("generated/sql/test-catalog.txt")
-val mainCatalog = layout.buildDirectory.file("generated/sql/main-catalog.txt")
+// Each catalog sits in a directory of its own: the Kotlin plugin recreates a compile's declared outputs as directories.
+val testCatalogDir = layout.buildDirectory.dir("generated/sql/test")
+val mainCatalogDir = layout.buildDirectory.dir("generated/sql/main")
+val testCatalog = testCatalogDir.map { it.file("catalog.txt") }
+val mainCatalog = mainCatalogDir.map { it.file("catalog.txt") }
 
 tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileTestKotlin") {
     compilerOptions.freeCompilerArgs.addAll(
@@ -24,12 +27,15 @@ tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileTestKotlin"
         "-P",
         "plugin:dev.surefold.sql:tenantPredicate=app.current_tenant()",
     )
+    // Declared so a compile restored from the build cache restores the catalog the tests read.
+    outputs.dir(testCatalogDir).withPropertyName("sqlTestCatalog")
 }
 
 tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileKotlin") {
     compilerOptions.freeCompilerArgs.addAll(
         mainCatalog.map { file -> listOf("-P", "plugin:dev.surefold.sql:catalog=${file.asFile.absolutePath}") },
     )
+    outputs.dir(mainCatalogDir).withPropertyName("sqlMainCatalog")
 }
 
 // The plugin writes the catalog beside the classes. The jar publishes it as a resource the registry loads.
@@ -48,6 +54,8 @@ tasks.named<ProcessResources>("processResources") {
 tasks.test {
     val mainRuntime = configurations.runtimeClasspath
     inputs.files(mainRuntime).withPropertyName("mainRuntimeClasspath")
+    inputs.file(testCatalog).withPropertyName("sqlTestCatalog")
+    systemProperty("surefold.sql.testCatalog", testCatalog.get().asFile.absolutePath)
     jvmArgumentProviders.add(
         CommandLineArgumentProvider {
             listOf("-Dsurefold.sql.runtimeClasspath=" + mainRuntime.get().joinToString(File.pathSeparator) { it.name })
