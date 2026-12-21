@@ -29,7 +29,7 @@ val table: SqlTable = SqlTable.of("bookings").bind()          // Either<SqlFailu
 
 // One declared statement, one query id, whatever table it runs against.
 sql("select to_jsonb(t)::text as row from $table t limit 1").query<RowJson>().optional(tx)
-sql("insert into $table select * from jsonb_populate_record(null::$table, ?::jsonb)", rowJson).update(tx)
+sql("insert into $table select * from jsonb_populate_record(null::$table, $rowJson::jsonb)", Scope.Unscoped).update(tx)
 ```
 
 - The plugin accepts a `SqlTable` hole only after `from`, `join`, `into`, `update` and in `null::$table`. Anywhere else it is a compile error.
