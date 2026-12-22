@@ -447,6 +447,70 @@ object SpliceSuite : Suite() {
             spliced("select distinct 3 from a") shouldBe "select distinct 3 from a where ${t("a")}"
         }
 
+        test("a column labelled distinct or within hides no clause") {
+            listOf("id as distinct", "id distinct", "a.distinct", "a.is distinct", "is 'x' distinct").forEach { item ->
+                spliced("select $item from a") shouldBe "select $item from a where ${t("a")}"
+            }
+            spliced("select (select id as distinct from b) from a") shouldBe
+                "select (select id as distinct from b where ${t("b")}) from a where ${t("a")}"
+            spliced("select id as distinct from a union select id from b") shouldBe
+                "select id as distinct from a where ${t("a")} union select id from b where ${t("b")}"
+            spliced("select b is not distinct from 3 or b is /* c */ distinct from 4 as c from a") shouldBe
+                "select b is not distinct from 3 or b is /* c */ distinct from 4 as c from a where ${t("a")}"
+            spliced("select id from a within group by id") shouldBe
+                "select id from a within where ${t("within")} group by id"
+        }
+
+        test("a name written U&\"...\" is refused, since its escapes can spell any table or column") {
+            refused("with u as (select 1 as id) select id from U&\"a\"")
+            refused("delete from p using u&\"a\"")
+            refused("select id from a where id in (select id from U&\"b\")")
+            refused("select t.b from p join a t (U&\"tenant\\005fid\", b) on true")
+            spliced("select U&'\\0061' as u, u & \"b\" from a u") shouldBe
+                "select U&'\\0061' as u, u & \"b\" from a u where ${t("u")}"
+        }
+
+        test("a number ends where its exponent does") {
+            listOf("1e3", "1E+3", "1.5e-3", "1.e3", "1.", ".5", "1_000").forEach { number ->
+                spliced("select ${number}from a where id = ${number}or true") shouldBe
+                    "select ${number}from a where ${t("a")} and ( id = ${number}or true)"
+            }
+            spliced("select a1.offset from a a1 where a1.limit = 1 or true") shouldBe
+                "select a1.offset from a a1 where ${t("a1")} and ( a1.limit = 1 or true)"
+        }
+
+        test("a joined function's arguments, a CTE's columns and an untenanted table's rename no tenant column") {
+            listOf(
+                "join lateral unnest(array[p.tenant_id]) as x(v) on true",
+                "cross join lateral generate_series(1, p.tenant_id) g",
+                "join lateral unnest(?) as x(tenant_id) on true",
+            ).forEach { join -> spliced("select 1 from p $join") shouldBe "select 1 from p $join where ${t("p")}" }
+            spliced("select 1 from p join users z (tenant_id) on true", LISTED) shouldBe
+                "select 1 from p join users z (tenant_id) on true where ${t("p")}"
+            spliced("with c as (select 1) select 1 from p join c z (tenant_id) on true") shouldBe
+                "with c as (select 1) select 1 from p join c z (tenant_id) on true where ${t("p")}"
+            refused("with c as (select 1) select 1 from p join public.c z (tenant_id) on true")
+            refused("select 1 from p where id in (select 1 from b join a z (tenant_id) on true)")
+            refused("with c as (select 1 from b join a z (tenant_id) on true) select 1 from c")
+        }
+
+        test("an insert's select keeps the space before on conflict") {
+            val word = Tenant("tenant_id", "current_setting('t')::int")
+            spliced("insert into b (id) select id from a on conflict do nothing", word) shouldBe
+                "insert into b (tenant_id, id) select current_setting('t')::int, id from a " +
+                "where a.tenant_id = current_setting('t')::int on conflict do nothing"
+        }
+
+        test("an insert's tenant value goes after its select's own distinct, and after no other word") {
+            fun selects(list: String, valued: String) =
+                spliced("insert into b (id) select $list from a") shouldBe
+                    "insert into b (tenant_id, id) select $valued from a where ${t("a")}"
+            selects("distinct once", "distinct $CALL, once")
+            selects("/* c */ distinct id", "/* c */ distinct $CALL, id")
+            selects("distinct on (f(')'), b) id", "distinct on (f(')'), b) $CALL, id")
+            selects("'x' distinct", "$CALL, 'x' distinct")
+        }
+
         test("a table in parentheses after only is refused") {
             refused("select id from only (a)")
             refused("select b.id from b left join only (a) on true")

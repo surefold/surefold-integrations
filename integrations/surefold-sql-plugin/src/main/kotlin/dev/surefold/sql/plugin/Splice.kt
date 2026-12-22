@@ -71,9 +71,10 @@ internal fun spliceTenant(tenant: Tenant, sql: String): Splice = spliceDeep(tena
  */
 private fun spliceDeep(tenant: Tenant, sql: String, ctes: Set<String>): Splice {
     val tokens = tokenize(sql) ?: return Splice.Broken(UNNAMED)
-    val unspliced = hiddenQuery(tokens) ?: tokens.indices.firstOrNull { renamesTenant(tenant, tokens, it) }
-    if (unspliced != null) return unnamed(sql, tokens, unspliced)
     val visible = ctes + declaredCtes(tokens)
+    val unspliced = hiddenQuery(tokens)
+        ?: tokens.indices.firstOrNull { escapedName(sql, tokens, it) || renamesTenant(tenant, tokens, it, visible) }
+    if (unspliced != null) return unnamed(sql, tokens, unspliced)
     val edits = subqueries(tokens).map { (open, close) ->
         val inner = sql.substring(tokens[open].end, tokens[close].start)
         when (val spliced = spliceDeep(tenant, inner, visible)) {
@@ -121,14 +122,19 @@ private fun hiddenQuery(tokens: List<Tok>): Int? = tokens.indices.firstOrNull { 
     }
 }
 
-/** `join a t (tenant_id, b)` gives the tenant column's name to another column. */
-private fun renamesTenant(tenant: Tenant, tokens: List<Tok>, at: Int): Boolean {
-    if (tokens[at].keyword != "join") return false
-    val table = generateSequence(at + 2) { it + 2 }.first { tokens.getOrNull(it)?.text != "." }
-    val alias = if (tokens.getOrNull(table)?.keyword == "as") table + 1 else table
-    val named = tokens.getOrNull(alias)?.let { it.word && !isReserved(it) } == true
-    val close = if (named && tokens.getOrNull(alias + 1)?.text == "(") matchingClose(tokens, alias + 1) else null
-    return close != null && (alias + 2 until close).any {
+/** `U&"…"`, whose escapes can spell the name of any table or column. */
+private fun escapedName(sql: String, tokens: List<Tok>, at: Int): Boolean =
+    tokens[at].text.equals("u", ignoreCase = true) && sql.startsWith("&\"", tokens[at].end)
+
+/** `join a t (tenant_id, b)` gives the tenant column's name to another column of a table that is scoped by it. */
+private fun renamesTenant(tenant: Tenant, tokens: List<Tok>, at: Int, ctes: Set<String>): Boolean {
+    val table = tokens.getOrNull(at + 1)
+    if (!tokens[at].isWord("join") || table == null || table.keyword == "lateral") return false
+    val dotted = readDotted(tokens, table.text, at + 2)
+    val alias = readAlias(tokens, dotted.cursor) as? Alias.Ready ?: return false
+    val listed = alias.name != null && tokens.getOrNull(alias.cursor)?.text == "("
+    val close = if (listed && stored(tenant, dotted.text, ctes)) matchingClose(tokens, alias.cursor) else null
+    return close != null && (alias.cursor + 1 until close).any {
         tokens[it].text.removeSurrounding("\"").equals(tenant.column, ignoreCase = true)
     }
 }
@@ -203,11 +209,10 @@ private fun startsWord(char: Char): Boolean =
 
 private const val LAST_ASCII = '\u007F'
 
-/** The digits at [index], `1_000` included; a letter after them starts a word, as before Postgres 15. */
-private tailrec fun numberEnd(sql: String, index: Int): Int {
-    val char = sql.getOrNull(index)
-    return if (char != null && (char.isDigit() || char == '_')) numberEnd(sql, index + 1) else index
-}
+/** A number, `1_000` and `1.5e-3` included. A letter after it starts a word, as before Postgres 15. */
+private val NUMBER = Regex("""\d[\d_]*(?:\.[\d_]*)?(?:[eE][+-]?\d+)?""")
+
+private fun numberEnd(sql: String, index: Int): Int = NUMBER.matchAt(sql, index)?.range?.last?.plus(1) ?: (index + 1)
 
 private fun isLineComment(sql: String, index: Int): Boolean = sql[index] == '-' && sql.getOrNull(index + 1) == '-'
 
@@ -272,32 +277,29 @@ private fun punct(sql: String, index: Int, depth: Int, acc: List<Tok>): Step =
 private fun word(sql: String, index: Int, depth: Int, acc: List<Tok>): Step {
     val end = wordEnd(sql, index + 1)
     val text = sql.substring(index, end)
-    val lower = text.lowercase()
-    val before = acc.lastOrNull()?.takeIf { gapEnd(sql, it.end) == index }
-    val name = when (before?.text?.lowercase()) {
-        "." -> !endsNumber(sql, acc)
-
-        // `within group (order by …)` and `is distinct from b` open no clause.
-        "within" -> lower == "group"
-
-        "distinct" -> lower == "from"
-
-        else -> false
-    }
-    val keyword = if (name) "" else lower
+    val keyword = if (opensNoClause(sql, acc, index, end)) "" else text.lowercase()
     return Step(end, depth, acc + Tok(text, index, end, depth, true, keyword))
 }
 
-/** Whether the last token is the dot of a number, as in `1.from`, and joins no name. */
-private fun endsNumber(sql: String, acc: List<Tok>): Boolean {
-    val dot = acc.last()
-    val digit = sql.getOrNull(dot.start - 1)?.let { it.isDigit() || it == '_' } == true
-    return digit && acc.getOrNull(acc.size - 2)?.end != dot.start
+/** The word of `t.offset`, `within group (order by …)` or `is distinct from b`. Not `id as distinct from a`. */
+private fun opensNoClause(sql: String, acc: List<Tok>, index: Int, end: Int): Boolean {
+    val before = acc.lastOrNull()?.takeIf { gapEnd(sql, it.end) == index } ?: return false
+    val word = sql.substring(index, end).lowercase()
+    return before.text == "." ||
+        (before.keyword == "within" && word == "group" && sql.getOrNull(gapEnd(sql, end)) == '(') ||
+        (before.keyword == "distinct" && word == "from" && comparesDistinct(sql, acc))
 }
 
-/** A [tableSlot], read as one word. The character on its own is the author's, and hides nothing after it. */
+/** Whether the `distinct` that ends [acc] is the operator's: `is distinct` or `is not distinct`. */
+private fun comparesDistinct(sql: String, acc: List<Tok>): Boolean {
+    val words = acc.dropLast(1).let { if (it.lastOrNull()?.keyword == "not") it.dropLast(1) else it }
+    val operator = acc.drop((words.size - 1).coerceAtLeast(0))
+    return operator.first().keyword == "is" && operator.zipWithNext().all { (a, b) -> gapEnd(sql, a.end) == b.start }
+}
+
+/** A [tableSlot], read as one word. */
 private fun slot(sql: String, index: Int, depth: Int, acc: List<Tok>): Step {
-    val end = SLOT.matchAt(sql, index)?.range?.last?.plus(1) ?: return Step(index + 1, depth, acc)
+    val end = sql.indexOf(HOLE_CLOSE, index) + 1
     return Step(end, depth, acc + Tok(sql.substring(index, end), index, end, depth, true))
 }
 
@@ -467,8 +469,11 @@ private fun spliceInsertSelect(
     select: Int,
 ): Splice {
     val conflict = onConflictAt(tokens, select)
-    val selectEnd = if (conflict == null) sql.length else tokens[conflict].start
-    val selectSql = sql.substring(tokens[select].start, selectEnd)
+    val start = tokens[select].start
+    // Before the space that parts the select from its on conflict: an added where goes before it, not after.
+    val conflictAt = if (conflict == null) null else tokens[conflict].start
+    val selectEnd = if (conflictAt == null) sql.length else start + sql.substring(start, conflictAt).trimEnd().length
+    val selectSql = sql.substring(start, selectEnd)
     val valued = when (val spliced = spliceStatement(tenant, selectSql, ctes)) {
         is Splice.Broken -> return spliced
         is Splice.Ready -> prependSelectItem(tenant, spliced.sql)
@@ -476,7 +481,7 @@ private fun spliceInsertSelect(
     val column = if (sql.substring(openEnd, closeStart).isBlank()) tenant.column else "${tenant.column}, "
     val withColumn = sql.substring(0, openEnd) + column + sql.substring(openEnd)
     val shift = column.length
-    val at = tokens[select].start + shift
+    val at = start + shift
     val end = selectEnd + shift
     return Splice.Ready(withColumn.substring(0, at) + valued + withColumn.substring(end))
 }
@@ -521,35 +526,18 @@ private tailrec fun onConflictAt(tokens: List<Tok>, from: Int): Int? {
 }
 
 private fun prependSelectItem(tenant: Tenant, sql: String): String {
-    val select = tokenize(sql)?.firstOrNull { it.isWord("select") } ?: return sql
-    val after = select.end
-    val mark = distinctMark(sql.substring(after))
-    return sql.substring(0, after + mark) + " ${tenant.predicate}," + sql.substring(after + mark)
+    val tokens = tokenize(sql).orEmpty()
+    val select = findWord(tokens, 0, "select") ?: return sql
+    val at = tokens[distinctEnd(sql, tokens, select)].end
+    return sql.substring(0, at) + " ${tenant.predicate}," + sql.substring(at)
 }
 
-private fun distinctMark(tail: String): Int {
-    val gap = tail.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) tail.length else it }
-    val rest = tail.substring(gap)
-    if (!rest.startsWith("distinct", true)) return 0
-    val afterDistinct = gap + "distinct".length
-    val more = tail.substring(afterDistinct)
-    val gap2 = more.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) 0 else it }
-    val word = more.substring(gap2)
-    if (!word.startsWith("on", true)) return afterDistinct
-    val open = word.indexOf('(')
-    if (open < 0) return afterDistinct
-    val close = closeWord(word, open) ?: return afterDistinct
-    return afterDistinct + gap2 + close + 1
-}
-
-private tailrec fun closeWord(text: String, open: Int, index: Int = open + 1, depth: Int = 1): Int? {
-    if (index >= text.length || depth == 0) return if (depth == 0) index - 1 else null
-    val next = when (text[index]) {
-        '(' -> depth + 1
-        ')' -> depth - 1
-        else -> depth
-    }
-    return closeWord(text, open, index + 1, next)
+/** The last token of `select distinct on (…)` or `select distinct` at [select], or [select] itself. */
+private fun distinctEnd(sql: String, tokens: List<Tok>, select: Int): Int {
+    val distinct = tokens.getOrNull(select + 1)
+    if (distinct?.isWord("distinct") != true || gapEnd(sql, tokens[select].end) != distinct.start) return select
+    val on = findWord(tokens, select + 2, "on")?.takeIf { it == select + 2 }
+    return on?.let { matchingClose(tokens, it + 1) } ?: (select + 1)
 }
 
 private fun spliceWith(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: Set<String>): Splice {
@@ -687,9 +675,12 @@ private fun predicate(tenant: Tenant, names: List<Named>): String =
     }
 
 private fun List<Named>.stored(tenant: Tenant, ctes: Set<String>): List<Named> = filter { name ->
-    !name.function && tenant.scopes(name.table) &&
-        ctes.none { folded(it) == folded(name.table) }
+    !name.function && stored(tenant, name.table, ctes)
 }
+
+/** Whether [table] is a tenant's table, and not one of the [ctes]. */
+private fun stored(tenant: Tenant, table: String, ctes: Set<String>): Boolean =
+    tenant.scopes(table) && ctes.none { folded(it) == folded(table) }
 
 /** Postgres folds an unquoted name, and only its ASCII letters. */
 private fun folded(name: String): String =

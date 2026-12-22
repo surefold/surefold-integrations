@@ -57,6 +57,11 @@ object TableTenantSuite : Suite() {
             }
         }
 
+        test("a joined column list written U&\"...\" is refused beside a table hole") {
+            val text = "select t.b from people p join \$table t (U&\\\"tenant\\\\005fid\\\", b) on true"
+            refused("slot-unicode", questions(listOf(text), ""), "the plugin can name: U&")
+        }
+
         test("a tenant statement with a table hole takes the plain forms of those too") {
             val texts = listOf(
                 "select t.id from \$table t where t.name = E'x' /* a */ /* b */ or t.\\\"offset\\\" = 1",
@@ -68,6 +73,8 @@ object TableTenantSuite : Suite() {
                 "delete from \$table t returning t.id as join",
                 "select t.* from \$table t",
                 "select t.id from \$table t join unnest(\$id) as x(v) on x.v = t.id",
+                "select t.id from \$table t join lateral unnest(array[t.tenant_id]) as x(v) on true",
+                "select t.id as distinct from \$table t",
             )
             val catalog = ok("slot-harmless", questions(texts, "")).catalog.readText()
             catalog.lines().count { "t.tenant_id = $CALL" in it } shouldBe texts.size
