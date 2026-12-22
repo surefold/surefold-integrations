@@ -54,7 +54,7 @@ Recommended and chosen: the runtime type.
 
 - [x] **`sql/table-type`**: `SqlTable` with `of`, quoting and its refusals; a `Bind` that writes no placeholder.
       Done when: `SqlTableSuite` covers valid, schema-qualified, mixed-case and each refused form.
-- [ ] **`sql/table-hole`**: the plugin accepts a `SqlTable` hole in the table positions and refuses it elsewhere;
+- [x] **`sql/table-hole`**: the plugin accepts a `SqlTable` hole in the table positions and refuses it elsewhere;
       `Frag` expands the slot at execution; the catalog stores the marked template.
       Done when: plugin stories check the compiled template, each refused position's diagnostic, and a statement
       run against two tables keeps one query id.

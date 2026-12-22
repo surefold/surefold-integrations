@@ -14,23 +14,43 @@ import java.sql.Statement
 
 /**
  * One bound value: [write] starts at a 1-based index and covers [placeholders] slots. A [table] is written into the
- * statement's text instead, so its bind covers no slot.
+ * statement's text instead, over the [TABLE_SLOT] at [at], so its bind covers no slot.
  */
-class Bind(val placeholders: Int, val table: SqlTable? = null, val write: (PreparedStatement, Int) -> Unit)
+class Bind(
+    val placeholders: Int,
+    val table: SqlTable? = null,
+    val at: Int? = null,
+    val write: (PreparedStatement, Int) -> Unit,
+)
 
 /**
- * A rewritten statement. [sql] is the single-row prepared text the catalog stores. The plugin builds this;
- * [sql] itself throws when a call was not rewritten. [tuple] bounds the `values (…)` a batch repeats, from the
- * opening to the closing parenthesis; without it a batch is a JDBC batch of the one statement.
+ * A rewritten statement. [sql] is the single-row prepared text the catalog stores, with `{table}` where a table is
+ * chosen at run time. The plugin builds this; `sql()` itself throws when a call was not rewritten. [tuple] bounds the
+ * `values (…)` a batch repeats, from the opening to the closing parenthesis; without it a batch is a JDBC batch of the
+ * one statement.
  */
 class Frag internal constructor(
     val id: QueryId,
     val sql: String,
     private val binds: List<Bind>,
     private val batchCodec: DbCodec<Any?>?,
-    internal val tuple: IntRange? = null,
+    tuple: IntRange? = null,
 ) {
     val slots: Int = binds.sumOf { it.placeholders }
+
+    private val tables: List<Pair<Int, String>> =
+        binds.mapNotNull { bind -> bind.table?.let { table -> bind.at?.let { it to table.checked() } } }
+
+    /** What the database is sent: [sql] with each table's name over its slot, last first so the offsets hold. */
+    internal val text: String = tables.sortedByDescending { it.first }.fold(sql) { text, (at, name) ->
+        text.replaceRange(at, at + TABLE_SLOT.length, name)
+    }
+
+    /** The `values` tuple in [text], moved by the names written before it. */
+    internal val tuple: IntRange? = tuple?.let { range ->
+        val moved = tables.filter { it.first < range.first }.sumOf { it.second.length - TABLE_SLOT.length }
+        range.first + moved..range.last + moved
+    }
 
     internal fun bind(statement: PreparedStatement) {
         val _ = binds.fold(1) { index, bind ->

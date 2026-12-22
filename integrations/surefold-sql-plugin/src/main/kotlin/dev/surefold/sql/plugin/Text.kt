@@ -10,9 +10,9 @@ private val RETURNING = Regex("""(?i)\breturning\b""")
 
 private val AS = Regex("""(?i)\s+as\s+""")
 
-private const val HOLE_OPEN = '\uE000'
+internal const val HOLE_OPEN = '\uE000'
 
-private const val HOLE_CLOSE = '\uE001'
+internal const val HOLE_CLOSE = '\uE001'
 
 internal sealed interface Piece<out T> {
     class Text(val text: String) : Piece<Nothing>

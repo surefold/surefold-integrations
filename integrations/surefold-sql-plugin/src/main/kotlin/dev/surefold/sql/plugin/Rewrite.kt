@@ -216,8 +216,12 @@ internal class SqlRewriter(
         val scope = scopeOf(call, id, data) ?: return null
         val slots = boundSlots(call, id, data) ?: return null
         val rendered = render(slots)
-        if (!singleCommand(rendered, id, data.file, call)) return null
-        val sql = finish(scope, rendered, id, data.file, call) ?: return null
+        val tables = slots.count { it is Slot.Table }
+        val tableProblem = tableProblem(rendered, tables, scope is ScopeChoice.Unscoped)
+        if (!singleCommand(rendered, tableProblem, id, data.file, call)) return null
+        val finished = finish(scope, rendered, id, data.file, call) ?: return null
+        val template = template(finished, tables)
+        val sql = template.sql
         val values = slots.filterIsInstance<Slot.Value>()
         val batch = when (val choice = batchPlan(call, values, id, data.file)) {
             BatchChoice.Broken -> return null
@@ -225,7 +229,7 @@ internal class SqlRewriter(
             is BatchChoice.Ready -> choice.plan
         }
         if (!claim(id, sql, data.file, call)) return null
-        return Statement(id, sql, values, batch, if (batch == null) null else valuesTuple(sql, tenant))
+        return Statement(id, template, slots, batch, if (batch == null) null else valuesTuple(sql, tenant))
     }
 
     private fun queryId(call: IrCall, owner: IrSymbol, data: Walk): String? {
@@ -283,11 +287,17 @@ internal class SqlRewriter(
         return slots(parsed, id, data.file, call)
     }
 
-    private fun singleCommand(sql: String, id: String, file: IrFile?, call: IrCall): Boolean {
-        val keyword = statementKeyword(sql)
-        if (keyword != null && oneStatement(sql)) return true
-        report(file, call, "$id: the statement is not one select, insert, update, delete or with")
-        return false
+    private fun singleCommand(
+        sql: String,
+        tableProblem: String?,
+        id: String,
+        file: IrFile?,
+        call: IrCall,
+    ): Boolean {
+        val single = statementKeyword(sql) != null && oneStatement(sql)
+        val problem = if (single) tableProblem else "the statement is not one select, insert, update, delete or with"
+        problem?.let { report(file, call, "$id: $it") }
+        return problem == null
     }
 
     private fun rewriteRow(call: IrCall, data: Walk, returning: Boolean): IrExpression? {
@@ -395,15 +405,17 @@ internal class SqlRewriter(
     }
 
     private fun emitPrepared(emit: Emit, statement: Statement): IrExpression? {
-        val binds = statement.values.map { slot ->
-            val codec = slot.plan.emit(emit) ?: return null
-            val bound = slot.source.deepCopyWithoutPatchingParents()
-            emit.call(symbols.bind, listOf(codec, bound), type = slot.source.type) ?: return null
+        val binds = statement.slots.mapNotNull { slot ->
+            when (slot) {
+                is Slot.Words -> null
+                is Slot.Value -> slot.bind(emit, symbols) ?: return null
+                is Slot.Table -> slot.bind(emit, symbols, statement.template) ?: return null
+            }
         }
         val bindType = emit.bindType() ?: return null
         val array = emit.array(bindType, binds) ?: return null
         val batchArg = statement.batch?.let { it.emit(emit) ?: return null } ?: emit.absent()
-        val common = listOf(emit.string(statement.id), emit.string(statement.sql), array, batchArg)
+        val common = listOf(emit.string(statement.id), emit.string(statement.template.sql), array, batchArg)
         val tuple = statement.tuple ?: return emit.call(symbols.prepared, common)
         return emit.call(symbols.preparedTuple, common + emit.int(tuple.first) + emit.int(tuple.last))
     }
@@ -480,14 +492,21 @@ internal class SqlRewriter(
                 null
             }
 
-            Ident.NotIdent -> when (val found = codecFor(expr.type)) {
-                is CodecResult.Missing -> {
-                    report(file, at, "$id: ${found.message}")
-                    null
-                }
-
-                is CodecResult.Ready -> acc + Slot.Value(expr, found.plan)
+            Ident.NotIdent -> if (expr.type.isSqlTable() && !expr.type.isNullable()) {
+                acc + Slot.Table(expr, acc.count { it is Slot.Table })
+            } else {
+                valueSlot(expr, acc, id, file, at)
             }
+        }
+
+    private fun valueSlot(expr: IrExpression, acc: List<Slot>, id: String, file: IrFile?, at: IrCall): List<Slot>? =
+        when (val found = codecFor(expr.type)) {
+            is CodecResult.Missing -> {
+                report(file, at, "$id: ${found.message}")
+                null
+            }
+
+            is CodecResult.Ready -> acc + Slot.Value(expr, found.plan)
         }
 
     private fun rowPlan(
@@ -531,7 +550,7 @@ internal class SqlRewriter(
         return when {
             custom.size > 1 -> CodecResult.Missing("ambiguous codec for ${typeName(type)}")
             custom.size == 1 -> customPlan(custom.single(), type)
-            klass == null -> CodecResult.Missing(noCodec(type))
+            klass == null || type.isSqlTable() -> CodecResult.Missing(noCodec(type))
             klass.isValue || klass.valueClassRepresentation != null -> inlinePlan(klass, type)
             klass.isData -> dataPlan(klass, type)
             else -> CodecResult.Missing(noCodec(type))
@@ -720,8 +739,8 @@ internal class SqlRewriter(
 /** [tuple] bounds the `values` tuple a batch repeats, found here once rather than by the runtime on each batch. */
 private class Statement(
     val id: String,
-    val sql: String,
-    val values: List<Slot.Value>,
+    val template: Template,
+    val slots: List<Slot>,
     val batch: CodecPlan?,
     val tuple: IntRange?,
 )
@@ -746,7 +765,23 @@ private sealed interface Slot {
     class Words(val text: String) : Slot
 
     class Value(val source: IrExpression, val plan: CodecPlan) : Slot
+
+    /** The [number]th table hole of the statement, from 0. */
+    class Table(val source: IrExpression, val number: Int) : Slot
 }
+
+private fun Slot.Value.bind(emit: Emit, symbols: Symbols): IrExpression? {
+    val codec = plan.emit(emit) ?: return null
+    return emit.call(symbols.bind, listOf(codec, source.deepCopyWithoutPatchingParents()), type = source.type)
+}
+
+private fun Slot.Table.bind(emit: Emit, symbols: Symbols, template: Template): IrExpression? = emit.call(
+    symbols.tableBind,
+    listOf(source.deepCopyWithoutPatchingParents(), emit.int(template.slots[number])),
+)
+
+/** It gets no codec of the plugin's own: one would make a table of any text a row holds, past `SqlTable.of`. */
+private fun IrType.isSqlTable(): Boolean = classFqName?.asString() == "dev.surefold.sql.SqlTable"
 
 private sealed interface ScopeChoice {
     class Spliced(val tenant: Tenant) : ScopeChoice
@@ -855,6 +890,7 @@ private fun render(slots: List<Slot>): String = slots.joinToString("") { slot ->
     when (slot) {
         is Slot.Words -> slot.text
         is Slot.Value -> List(slot.plan.placeholders) { "?" }.joinToString(", ")
+        is Slot.Table -> tableSlot(slot.number)
     }
 }
 

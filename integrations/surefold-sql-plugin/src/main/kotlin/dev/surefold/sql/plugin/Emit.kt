@@ -36,6 +36,7 @@ internal class Symbols(private val context: IrPluginContext, private val files: 
     val prepared: IrSimpleFunctionSymbol? = function("prepared", 4)
     val preparedTuple: IrSimpleFunctionSymbol? = function("prepared", 6)
     val bind: IrSimpleFunctionSymbol? = function("bind", 2)
+    val tableBind: IrSimpleFunctionSymbol? = function("tableBind", 2)
     val dataCodec: IrSimpleFunctionSymbol? = function("dataCodec", 4)
     val inlineCodec: IrSimpleFunctionSymbol? = function("inlineCodec", 2)
     val query: IrSimpleFunctionSymbol? = function("query", 1)

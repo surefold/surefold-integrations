@@ -59,6 +59,11 @@ object SpliceSuite : Suite() {
                 "on conflict do nothing"
         }
 
+        test("a name holding the characters that mark a table slot hides nothing between them") {
+            spliced("select id from a where a.\uE000 = 1 or a.\uE001 = 2") shouldBe
+                "select id from a where ${t("a")} and ( a.\uE000 = 1 or a.\uE001 = 2)"
+        }
+
         test("the or's parentheses close before each clause that can follow a where") {
             listOf(
                 "group by id", "having count(*) > 1", "order by id", "limit 5", "offset 5", "fetch first 5 rows only",
