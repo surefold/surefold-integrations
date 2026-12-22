@@ -153,28 +153,6 @@ object SpliceSuite : Suite() {
                 "select count(*) filter (where n > 1) from a where ${t("a")}"
         }
 
-        test("an escape string ends at its own quote, so nothing after a backslash quote is hidden") {
-            listOf(
-                """E'\' -- '""", """e'\' /* '""", """E'it\'s'""", """E'\\'""", """E'\\\' -- '""", """E'it''s \' -- '""",
-                "E'x'\n  '\\' -- '",
-            ).forEach { text ->
-                spliced("select $text as t from a") shouldBe "select $text as t from a where ${t("a")}"
-                spliced("insert into a (n) select $text from b") shouldBe
-                    "insert into a (tenant_id, n) select $CALL, $text from b where ${t("b")}"
-                spliced("delete from a where n = $text and id in (select id from b)") shouldBe
-                    "delete from a where ${t("a")} and n = $text and id in (select id from b where ${t("b")})"
-            }
-            spliced("""delete from a where n = E'\' /* ' or m = ?""") shouldBe
-                """delete from a where ${t("a")} and ( n = E'\' /* ' or m = ?)"""
-            refused("""select E'it\' as t from a""")
-        }
-
-        test("a backslash in a plain string, or after a name ending in e, escapes nothing") {
-            spliced("""select '\' as t from a""") shouldBe """select '\' as t from a where ${t("a")}"""
-            spliced("""select date'\' as t from a""") shouldBe """select date'\' as t from a where ${t("a")}"""
-            spliced("""select "e\" as t from a""") shouldBe """select "e\" as t from a where ${t("a")}"""
-        }
-
         test("a lateral subquery is scoped inside, and its join's on is left as written") {
             val lateral = "select h.id, live.starts from holds h join lateral (select min(rb.booked_from) as starts " +
                 "from resource_bookings rb where rb.hold_id = h.id) live on true where h.id = ?"
@@ -267,6 +245,28 @@ object SpliceSuite : Suite() {
             refused("delete from (select id from a) r")
             refused("update (select id from a) r set n = 1")
             refused("delete from unnest(?) as x")
+        }
+
+        test("an escape string ends at its own quote, so nothing after a backslash quote is hidden") {
+            listOf(
+                """E'\' -- '""", """e'\' /* '""", """E'it\'s'""", """E'\\'""", """E'\\\' -- '""", """E'it''s \' -- '""",
+                "E'x'\n  '\\' -- '",
+            ).forEach { text ->
+                spliced("select $text as t from a") shouldBe "select $text as t from a where ${t("a")}"
+                spliced("insert into a (n) select $text from b") shouldBe
+                    "insert into a (tenant_id, n) select $CALL, $text from b where ${t("b")}"
+                spliced("delete from a where n = $text and id in (select id from b)") shouldBe
+                    "delete from a where ${t("a")} and n = $text and id in (select id from b where ${t("b")})"
+            }
+            spliced("""delete from a where n = E'\' /* ' or m = ?""") shouldBe
+                """delete from a where ${t("a")} and ( n = E'\' /* ' or m = ?)"""
+            refused("""select E'it\' as t from a""")
+        }
+
+        test("a backslash in a plain string, or after a name ending in e, escapes nothing") {
+            spliced("""select '\' as t from a""") shouldBe """select '\' as t from a where ${t("a")}"""
+            spliced("""select date'\' as t from a""") shouldBe """select date'\' as t from a where ${t("a")}"""
+            spliced("""select "e\" as t from a""") shouldBe """select "e\" as t from a where ${t("a")}"""
         }
 
         test("the values tuple a batch repeats is found once, and anything else is left to a JDBC batch") {
