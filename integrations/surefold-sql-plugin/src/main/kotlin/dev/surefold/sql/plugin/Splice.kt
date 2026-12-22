@@ -13,6 +13,9 @@ internal class Tenant(val column: String, val predicate: String, untenanted: Col
 
 private const val UNNAMED = "a from or insert target is not a table the plugin can name"
 
+internal const val COLUMN_NUMBER = "an insert into a tenant table gets the tenant as its select's first column, " +
+    "so order by, group by and distinct on must name a column, not number it"
+
 /** How much of the item the refusal quotes. */
 private const val QUOTED = 40
 
@@ -506,6 +509,8 @@ private fun spliceInsertSelect(
         is Splice.Broken -> return spliced
         is Splice.Ready -> prependSelectItem(tenant, spliced.sql)
     }
+    // The tenant in front would shift the column a number names.
+    if (numbersColumn(selectSql)) return Splice.Broken(COLUMN_NUMBER)
     val column = if (sql.substring(openEnd, closeStart).isBlank()) tenant.column else "${tenant.column}, "
     val withColumn = sql.substring(0, openEnd) + column + sql.substring(openEnd)
     val shift = column.length
@@ -560,9 +565,50 @@ private fun prependSelectItem(tenant: Tenant, sql: String): String {
     return sql.substring(0, at) + " ${tenant.predicate}," + sql.substring(at)
 }
 
-/** The last token of `select distinct on (…)` or `select distinct` at [select], or [select] itself. */
+/** Whether a select's `order by`, `group by` or `distinct on` has a column's number. A window's never does. */
+private fun numbersColumn(sql: String): Boolean {
+    val tokens = tokenize(sql).orEmpty()
+    val select = findWord(tokens, 0, "select") ?: return false
+    val by = (select + 1 until tokens.size).filter { at ->
+        tokens[at].isWord("by") && (tokens[at - 1].isWord("order") || tokens[at - 1].isWord("group"))
+    }
+    val on = distinctEnd(sql, tokens, select).takeIf { tokens[it].text == ")" }?.let { select + DISTINCT_ON }
+    return (by + listOfNotNull(on)).any { numbersItem(sql, tokens, it) }
+}
+
+/** From `select` to the parenthesis of `distinct on (`. */
+private const val DISTINCT_ON = 3
+
+/** Whether the list that starts after [open], a `by` or a parenthesis, has an item that is a column's number. */
+private fun numbersItem(sql: String, tokens: List<Tok>, open: Int): Boolean {
+    val inside = tokens[open].text == "("
+    val depth = if (inside) tokens[open].depth + 1 else tokens[open].depth
+    val end = if (inside) matchingClose(tokens, open) ?: tokens.size else tokens.size
+    val commas = (open + 1 until end).filter { tokens[it].text == "," && tokens[it].depth == depth }
+    return (listOf(open) + commas).any { startsWithNumber(sql, tokens, it) }
+}
+
+/** `1`, `(1)` and `rollup (1)` are a column's number after the token at [before]. `1 + 0` and `1::int` are not. */
+private fun startsWithNumber(sql: String, tokens: List<Tok>, before: Int): Boolean {
+    val start = gapEnd(sql, tokens[before].end)
+    if (sql.getOrNull(start)?.isDigit() == true) {
+        val after = sql.getOrNull(gapEnd(sql, wordEnd(sql, start)))
+        return after == null || after in ",);" || startsWord(after)
+    }
+    val next = tokens.getOrNull(before + 1)?.takeIf { it.start == start } ?: return false
+    return when {
+        next.text == "(" -> numbersItem(sql, tokens, before + 1)
+        next.keyword in GROUPING -> startsWithNumber(sql, tokens, before + 1)
+        else -> false
+    }
+}
+
+private val GROUPING = setOf("distinct", "all", "rollup", "cube", "grouping", "sets")
+
+/** The last token of `select distinct on (…)`, `select distinct` or `select all` at [select], or [select] itself. */
 private fun distinctEnd(sql: String, tokens: List<Tok>, select: Int): Int {
     val distinct = tokens.getOrNull(select + 1)
+    if (distinct.isWord("all")) return select + 1
     if (distinct?.isWord("distinct") != true || gapEnd(sql, tokens[select].end) != distinct.start) return select
     val on = findWord(tokens, select + 2, "on")?.takeIf { it == select + 2 }
     return on?.let { matchingClose(tokens, it + 1) } ?: (select + 1)
