@@ -327,7 +327,8 @@ private fun spliceSelect(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
 
 private fun spliceArms(tenant: Tenant, sql: String, tokens: List<Tok>, cut: Int, ctes: Set<String>): Splice {
     val keyword = tokens[cut]
-    val right = afterSetWord(tokens, cut) ?: return Splice.Broken(UNNAMED)
+    // Not a label, as in `select a.id as union, delete from b`.
+    val right = afterSetWord(tokens, cut)?.takeIf { tokens[it].isWord("select") } ?: return unnamed(sql, tokens, cut)
     val leftSql = sql.substring(0, keyword.start)
     val leftTokens = tokenize(leftSql) ?: return Splice.Broken(UNNAMED)
     val left = when (val spliced = spliceOneSelect(tenant, leftSql, leftTokens, ctes)) {
@@ -424,12 +425,16 @@ private fun spliceDelete(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
         is FromParse.Broken -> return unnamed(sql, tokens, extra.at)
         is FromParse.Ready -> extra
     }
-    if (stopsAtSet(tokens, parsed.cursor)) return Splice.Broken(UNNAMED)
+    // `delete from a values using b`: the alias would hide the using list.
+    val after = tokens.getOrNull(parsed.cursor)
+    if (after != null && after.keyword !in AFTER_DELETE_LIST) return unnamed(sql, tokens, parsed.cursor)
     val names = (listOf(target.name).stored(tenant, emptySet()) + parsed.names.stored(tenant, ctes))
     if (names.isEmpty()) return Splice.Ready(sql)
     val edits = scopedEdits(tenant, sql, names) { inner -> predicateEdit(tenant, sql, tokens, parsed.cursor, inner) }
     return Splice.Ready(apply(sql, edits))
 }
+
+private val AFTER_DELETE_LIST = setOf("where", "returning")
 
 /** An insert, whose `do update` first gets the predicate: the row it conflicts with can be another tenant's. */
 private fun spliceUpsert(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: Set<String>): Splice {
@@ -469,7 +474,7 @@ private fun spliceInsert(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
     if (!tenant.scopes(target.name.table)) return spliceUntenantedInsert(tenant, sql, tokens, ctes, close + 1)
     if (values != null) return spliceValues(tenant, sql, tokens, open.end, tokens[close].start, values)
     val select = insertQuery(tokens, close + 1) ?: return Splice.Broken(UNNAMED)
-    return spliceInsertSelect(tenant, sql, tokens, ctes, open.end, tokens[close].start, select)
+    return spliceInsertSelect(tenant, sql, tokens, ctes, target.cursor, close, select)
 }
 
 private fun spliceValues(
@@ -495,11 +500,16 @@ private fun spliceInsertSelect(
     sql: String,
     tokens: List<Tok>,
     ctes: Set<String>,
-    openEnd: Int,
-    closeStart: Int,
+    open: Int,
+    close: Int,
     select: Int,
 ): Splice {
     val conflict = onConflictAt(tokens, select)
+    // Only one arm of a union would get the tenant.
+    val arm = (close until (conflict ?: tokens.size)).firstOrNull { stopsAtSet(tokens, it) }
+    if (arm != null) return unnamed(sql, tokens, arm)
+    val openEnd = tokens[open].end
+    val closeStart = tokens[close].start
     val start = tokens[select].start
     // Before the space that parts the select from its on conflict: an added where goes before it, not after.
     val conflictAt = if (conflict == null) null else tokens[conflict].start
@@ -527,8 +537,9 @@ private fun spliceUntenantedInsert(
 ): Splice {
     val values = insertValues(tokens, afterColumns)
     if (values != null) {
-        // `values (…) union select …` reads tables that nothing here scopes.
-        val query = (values until tokens.size).firstOrNull { stopsAtSet(tokens, it) } ?: return Splice.Ready(sql)
+        val end = findWord(tokens, values, "returning") ?: tokens.size
+        val query = (values until end).firstOrNull { stopsAtSet(tokens, it) && !armIsScoped(tokens, it) }
+            ?: return Splice.Ready(sql)
         return unnamed(sql, tokens, query)
     }
     val select = insertQuery(tokens, afterColumns) ?: return Splice.Broken(UNNAMED)
@@ -540,6 +551,14 @@ private fun spliceUntenantedInsert(
         is Splice.Broken -> spliced
         is Splice.Ready -> Splice.Ready(sql.substring(0, start) + spliced.sql + sql.substring(end))
     }
+}
+
+/** Whether the arm after the set word at [cut] is `values`, or a `(select …)` that [spliceDeep] scoped. */
+private fun armIsScoped(tokens: List<Tok>, cut: Int): Boolean {
+    val arm = afterSetWord(tokens, cut) ?: return false
+    if (tokens[arm].isWord("values")) return true
+    val inner = tokens.getOrNull(arm + 1) ?: return false
+    return tokens[arm].symbol("(") && inner.word && inner.keyword == "select"
 }
 
 /** An insert's own `values`: not one in a later arm of its `select`, nor one after a `with`, which nothing splices. */
@@ -862,8 +881,14 @@ private fun parseItem(tokens: List<Tok>, start: Int, columnList: Boolean = false
     val token = tokens.getOrNull(start) ?: return Item.Broken
     return when {
         columnList -> tableItem(tokens, start, token, columnList = true)
+
         token.symbol("(") -> derivedItem(tokens, start)
+
         token.isWord("lateral") -> lateralItem(tokens, start + 1)
+
+        // `rows from (f(…))` calls functions: it is not a table named rows.
+        token.isWord("rows") && tokens.getOrNull(start + 1).isWord("from") -> Item.Broken
+
         else -> tableItem(tokens, start, token, columnList = false)
     }
 }
