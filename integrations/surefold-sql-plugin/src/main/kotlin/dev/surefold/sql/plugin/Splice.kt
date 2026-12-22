@@ -146,6 +146,7 @@ private fun tokenAt(sql: String, index: Int, depth: Int, acc: List<Tok>): Step? 
         isBlockComment(sql, index) -> blockComment(sql, index, depth, acc)
         char == '\'' || char == '"' -> quoted(sql, index, char, depth, acc)
         isEscapeString(sql, index) -> escapeStringEnd(sql, index + 2)?.let { Step(it, depth, acc) }
+        char == '$' -> dollarQuoted(sql, index, depth, acc)
         char == '(' -> Step(index + 1, depth + 1, acc + Tok("(", index, index + 1, depth, false))
         char == ')' -> closeParen(index, depth, acc)
         char == ',' || char == '.' -> punct(sql, index, depth, acc)
@@ -190,6 +191,15 @@ private tailrec fun escapeStringEnd(sql: String, index: Int): Int? {
     return escapeStringEnd(sql, continued.range.last + 1)
 }
 
+/** The tag that opens and closes a Postgres `$tag$…$tag$` string. `$1` is a parameter and has no second dollar. */
+private val DOLLAR_TAG = Regex("""\$([\p{L}_][\p{L}\p{Nd}_]*)?\$""")
+
+private fun dollarQuoted(sql: String, index: Int, depth: Int, acc: List<Tok>): Step? {
+    val tag = DOLLAR_TAG.matchAt(sql, index)?.value ?: return Step(index + 1, depth, acc)
+    val close = sql.indexOf(tag, index + tag.length)
+    return if (close < 0) null else Step(close + tag.length, depth, acc)
+}
+
 private fun closeParen(index: Int, depth: Int, acc: List<Tok>): Step? {
     if (depth == 0) return null
     return Step(index + 1, depth - 1, acc + Tok(")", index, index + 1, depth, false))
@@ -215,9 +225,10 @@ private tailrec fun endQuote(sql: String, index: Int, quote: Char): Int? {
     return if (sql.getOrNull(index + 1) == quote) endQuote(sql, index + 2, quote) else index + 1
 }
 
+/** A name may hold a dollar after its first character, so `a$b$` is a name and opens no string. */
 private tailrec fun wordEnd(sql: String, index: Int): Int = when {
     index >= sql.length -> index
-    sql[index].isLetterOrDigit() || sql[index] == '_' -> wordEnd(sql, index + 1)
+    sql[index].isLetterOrDigit() || sql[index] in "_$" -> wordEnd(sql, index + 1)
     else -> index
 }
 

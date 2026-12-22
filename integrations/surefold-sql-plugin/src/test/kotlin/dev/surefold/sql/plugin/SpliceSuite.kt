@@ -269,6 +269,30 @@ object SpliceSuite : Suite() {
             spliced("""select "e\" as t from a""") shouldBe """select "e\" as t from a where ${t("a")}"""
         }
 
+        test("a dollar-quoted string ends at its own tag, so nothing after it is hidden") {
+            listOf(
+                "$$ -- $$", "\$t\$ /* \$t\$", "\$t\$ it's $$ \$T\$ -- \$t\$", "$$ ( $$", "$$\$a$$", "$$$$",
+            ).forEach { text ->
+                spliced("select $text as t from a") shouldBe "select $text as t from a where ${t("a")}"
+                spliced("insert into a (n) select $text from b") shouldBe
+                    "insert into a (tenant_id, n) select $CALL, $text from b where ${t("b")}"
+                spliced("delete from a where n = $text and id in (select id from b)") shouldBe
+                    "delete from a where ${t("a")} and n = $text and id in (select id from b where ${t("b")})"
+            }
+            spliced("select $$ from b where x or y $$ as t from a") shouldBe
+                "select $$ from b where x or y $$ as t from a where ${t("a")}"
+            refused("select $$ as t from a")
+            refused("select \$t\$ as t from a where n = \$T\$")
+        }
+
+        test("a dollar in a name or a numbered parameter opens no string") {
+            spliced("select a\$b\$ from a -- \$b\$\nwhere x = 1") shouldBe
+                "select a\$b\$ from a -- \$b\$\nwhere ${t("a")} and x = 1"
+            spliced("select id from a\$b") shouldBe "select id from a\$b where ${t("a\$b")}"
+            spliced("select id from a where x = \$1 and y = \$2") shouldBe
+                "select id from a where ${t("a")} and x = \$1 and y = \$2"
+        }
+
         test("the values tuple a batch repeats is found once, and anything else is left to a JDBC batch") {
             val tenant = "insert into p (tenant_id, a, b) values ($CALL, ?, ?)"
             valuesTuple(tenant, TENANT) shouldBe tenant.indexOf("($CALL")..tenant.lastIndexOf(')')
