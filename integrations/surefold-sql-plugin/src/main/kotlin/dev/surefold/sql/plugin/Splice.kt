@@ -24,6 +24,9 @@ private val CLAUSE = setOf(
     "window", "for", "fetch", "returning", "set", "values", "select", "from", "into",
 )
 
+/** What ends a from list. `set` and `values` never follow one: there they name a column or an alias. */
+private val AFTER_FROM = CLAUSE - setOf("set", "values")
+
 private val JOIN_WORD = setOf("join", "inner", "left", "right", "full", "cross", "outer", "natural")
 
 private val SET_WORD = setOf("union", "except", "intersect")
@@ -152,7 +155,8 @@ private val QUERY_START = setOf("select", "with")
 
 private fun isCteBody(tokens: List<Tok>, open: Int): Boolean {
     val before = tokens.getOrNull(open - 1) ?: return false
-    return before.word && before.keyword in setOf("as", "materialized")
+    // Not the `materialized` of `as materialized (…)`, which is a column's name too: [readCtes] refuses that form.
+    return before.word && before.keyword == "as"
 }
 
 private fun spliceStatement(tenant: Tenant, sql: String, ctes: Set<String>): Splice {
@@ -326,7 +330,8 @@ private fun spliceSelect(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
 
 private fun spliceArms(tenant: Tenant, sql: String, tokens: List<Tok>, cut: Int, ctes: Set<String>): Splice {
     val keyword = tokens[cut]
-    val right = afterSetWord(tokens, cut) ?: return Splice.Broken(UNNAMED)
+    // Not a label, as in `select a.id as union, delete from b`.
+    val right = afterSetWord(tokens, cut)?.takeIf { tokens[it].isWord("select") } ?: return unnamed(sql, tokens, cut)
     val leftSql = sql.substring(0, keyword.start)
     val leftTokens = tokenize(leftSql) ?: return Splice.Broken(UNNAMED)
     val left = when (val spliced = spliceOneSelect(tenant, leftSql, leftTokens, ctes)) {
@@ -423,17 +428,20 @@ private fun spliceDelete(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
         is FromParse.Broken -> return unnamed(sql, tokens, extra.at)
         is FromParse.Ready -> extra
     }
-    if (stopsAtSet(tokens, parsed.cursor)) return Splice.Broken(UNNAMED)
+    // `delete from a values using b`: the alias would hide the using list.
+    val after = tokens.getOrNull(parsed.cursor)
+    if (after != null && after.keyword !in AFTER_DELETE_LIST) return unnamed(sql, tokens, parsed.cursor)
     val names = (listOf(target.name).stored(tenant, emptySet()) + parsed.names.stored(tenant, ctes))
     if (names.isEmpty()) return Splice.Ready(sql)
     val edits = scopedEdits(tenant, sql, names) { inner -> predicateEdit(tenant, sql, tokens, parsed.cursor, inner) }
     return Splice.Ready(apply(sql, edits))
 }
 
+private val AFTER_DELETE_LIST = setOf("where", "returning")
+
 /** An insert, whose `do update` first gets the predicate: the row it conflicts with can be another tenant's. */
 private fun spliceUpsert(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: Set<String>): Splice {
-    val conflict = tokens.zipWithNext().indexOfLast { (on, next) -> on.isWord("on") && next.isWord("conflict") }
-    val action = if (conflict < 0) null else findWord(tokens, conflict, "do")?.plus(1)
+    val action = onConflictAt(tokens, 0)?.let { findWord(tokens, it, "do") }?.plus(1)
     if (action == null || tokens.getOrNull(action).isWord("nothing")) return spliceInsert(tenant, sql, tokens, ctes)
     val target = findWord(tokens, 0, "into")?.let { parseItem(tokens, it + 1, columnList = true) } as? Item.Ready
     val updates = tokens.getOrNull(action).isWord("update") && tokens.getOrNull(action + 1).isWord("set")
@@ -469,7 +477,7 @@ private fun spliceInsert(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
     if (!tenant.scopes(target.name.table)) return spliceUntenantedInsert(tenant, sql, tokens, ctes, close + 1)
     if (values != null) return spliceValues(tenant, sql, tokens, open.end, tokens[close].start, values)
     val select = insertQuery(tokens, close + 1) ?: return Splice.Broken(UNNAMED)
-    return spliceInsertSelect(tenant, sql, tokens, ctes, open.end, tokens[close].start, select)
+    return spliceInsertSelect(tenant, sql, tokens, ctes, target.cursor, close, select)
 }
 
 private fun spliceValues(
@@ -495,11 +503,16 @@ private fun spliceInsertSelect(
     sql: String,
     tokens: List<Tok>,
     ctes: Set<String>,
-    openEnd: Int,
-    closeStart: Int,
+    open: Int,
+    close: Int,
     select: Int,
 ): Splice {
     val conflict = onConflictAt(tokens, select)
+    // Only one arm of a union would get the tenant.
+    val arm = (close until (conflict ?: tokens.size)).firstOrNull { stopsAtSet(tokens, it) }
+    if (arm != null) return unnamed(sql, tokens, arm)
+    val openEnd = tokens[open].end
+    val closeStart = tokens[close].start
     val start = tokens[select].start
     // Before the space that parts the select from its on conflict: an added where goes before it, not after.
     val conflictAt = if (conflict == null) null else tokens[conflict].start
@@ -527,7 +540,13 @@ private fun spliceUntenantedInsert(
     ctes: Set<String>,
     afterColumns: Int,
 ): Splice {
-    if (insertValues(tokens, afterColumns) != null) return Splice.Ready(sql)
+    val values = insertValues(tokens, afterColumns)
+    if (values != null) {
+        val end = findWord(tokens, values, "returning") ?: tokens.size
+        val query = (values until end).firstOrNull { stopsAtSet(tokens, it) && !armIsScoped(tokens, it) }
+            ?: return Splice.Ready(sql)
+        return unnamed(sql, tokens, query)
+    }
     val select = insertQuery(tokens, afterColumns) ?: return Splice.Broken(UNNAMED)
     val start = tokens[select].start
     val conflict = onConflictAt(tokens, select)?.let { tokens[it].start } ?: sql.length
@@ -537,6 +556,14 @@ private fun spliceUntenantedInsert(
         is Splice.Broken -> spliced
         is Splice.Ready -> Splice.Ready(sql.substring(0, start) + spliced.sql + sql.substring(end))
     }
+}
+
+/** Whether the arm after the set word at [cut] is `values`, or a `(select …)` that [spliceDeep] scoped. */
+private fun armIsScoped(tokens: List<Tok>, cut: Int): Boolean {
+    val arm = afterSetWord(tokens, cut) ?: return false
+    if (tokens[arm].isWord("values")) return true
+    val inner = tokens.getOrNull(arm + 1) ?: return false
+    return tokens[arm].symbol("(") && inner.word && inner.keyword == "select"
 }
 
 /** An insert's own `values`: not one in a later arm of its `select`, nor one after a `with`, which nothing splices. */
@@ -551,12 +578,16 @@ private fun insertQuery(tokens: List<Tok>, from: Int): Int? {
     return findWord(tokens, from, "with")?.takeIf { it < select } ?: select
 }
 
-private tailrec fun onConflictAt(tokens: List<Tok>, from: Int): Int? {
-    val on = findWord(tokens, from, "on") ?: return null
-    val next = tokens.getOrNull(on + 1)
-    if (next != null && next.isWord("conflict")) return on
-    return onConflictAt(tokens, on + 1)
+/** The insert's own `on conflict`, which a `do` and its action follow. `join a on conflict` names a column. */
+private fun onConflictAt(tokens: List<Tok>, from: Int): Int? {
+    val action = (from until tokens.size).lastOrNull { at ->
+        tokens[at].isWord("do") && (at == tokens.lastIndex || tokens[at + 1].keyword in CONFLICT_ACTION)
+    } ?: return null
+    return (from until action).lastOrNull { tokens[it].isWord("on") && tokens[it + 1].isWord("conflict") }
 }
+
+/** `do select` is refused, but found, so that it is not taken for a column's name. */
+private val CONFLICT_ACTION = setOf("nothing", "update", "select")
 
 private fun prependSelectItem(tenant: Tenant, sql: String): String {
     val tokens = tokenize(sql).orEmpty()
@@ -832,7 +863,7 @@ private tailrec fun moreItems(tokens: List<Tok>, cursor: Int, acc: List<Named>):
             else -> moreItems(tokens, joined.second, acc + joined.first)
         }
 
-        isClause(token) -> FromParse.Ready(acc, cursor)
+        endsFrom(token) -> FromParse.Ready(acc, cursor)
 
         else -> FromParse.Broken(cursor)
     }
@@ -882,7 +913,7 @@ private tailrec fun skipOn(tokens: List<Tok>, cursor: Int): Int? {
 private tailrec fun skipCondition(tokens: List<Tok>, cursor: Int): Int? {
     val token = tokens.getOrNull(cursor) ?: return cursor
     if (token.depth != 0) return skipCondition(tokens, cursor + 1)
-    if (isClause(token) || isJoinStart(token) || token.symbol(",")) return cursor
+    if (endsFrom(token) || isJoinStart(token) || token.symbol(",")) return cursor
     return skipCondition(tokens, cursor + 1)
 }
 
@@ -896,8 +927,14 @@ private fun parseItem(tokens: List<Tok>, start: Int, columnList: Boolean = false
     val token = tokens.getOrNull(start) ?: return Item.Broken
     return when {
         columnList -> tableItem(tokens, start, token, columnList = true)
+
         token.symbol("(") -> derivedItem(tokens, start)
+
         token.isWord("lateral") -> lateralItem(tokens, start + 1)
+
+        // `rows from (f(…))` calls functions: it is not a table named rows.
+        token.isWord("rows") && tokens.getOrNull(start + 1).isWord("from") -> Item.Broken
+
         else -> tableItem(tokens, start, token, columnList = false)
     }
 }
@@ -1006,7 +1043,7 @@ private fun Tok?.isWord(text: String): Boolean = this != null && depth == 0 && k
 
 private fun Tok.symbol(text: String): Boolean = this.text == text && depth == 0
 
-private fun isClause(token: Tok): Boolean = token.word && token.keyword in CLAUSE
+private fun endsFrom(token: Tok): Boolean = token.word && token.keyword in AFTER_FROM
 
 private fun isJoinStart(token: Tok): Boolean = token.word && token.depth == 0 && token.keyword in JOIN_WORD
 
