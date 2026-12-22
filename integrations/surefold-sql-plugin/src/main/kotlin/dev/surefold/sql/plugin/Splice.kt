@@ -840,6 +840,16 @@ private val closingLast = compareByDescending<Pair<Int, String>> { it.first }.th
 
 /** At one position, a closing paren is applied last, so it lands before a clause inserted at the same place. */
 private fun apply(sql: String, edits: List<Pair<Int, String>>): String =
-    edits.sortedWith(closingLast).fold(sql) { text, (at, insert) ->
+    outsideComment(sql, edits).sortedWith(closingLast).fold(sql) { text, (at, insert) ->
         text.substring(0, at) + insert + text.substring(at)
     }
+
+/** An edit at the end of a text that ends in a line comment starts a new line, unless a closing paren there does. */
+private fun outsideComment(sql: String, edits: List<Pair<Int, String>>): List<Pair<Int, String>> {
+    val last = edits.filter { (at, _) -> at == sql.length }
+    if (last.isEmpty() || last.any { (_, insert) -> insert.startsWith("\n") } || !endsInLineComment(sql)) return edits
+    return edits.map { (at, insert) -> at to if (at == sql.length) "\n" + insert.trimStart() else insert }
+}
+
+/** A comma added at the end is read as a token unless a line comment hides it. */
+private fun endsInLineComment(sql: String): Boolean = tokenize("$sql,")?.lastOrNull()?.end != sql.length + 1
