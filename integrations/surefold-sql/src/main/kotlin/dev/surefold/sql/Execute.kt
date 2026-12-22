@@ -38,7 +38,7 @@ private const val ENOUGH_TO_REFUSE = 2
 
 /** Reads at most [limit] rows. Under a limit the driver is told too, so it does not fetch the rest. */
 private fun <R> Query<R>.rows(connection: Connection, limit: Int): Either<SqlFailure, List<R>> =
-    connection.prepare(frag.sql, { statement ->
+    connection.prepare(frag.text, { statement ->
         frag.bind(statement)
         if (limit != Int.MAX_VALUE) statement.maxRows = limit
     }) { statement ->
@@ -50,7 +50,7 @@ private fun <R> Query<R>.rows(connection: Connection, limit: Int): Either<SqlFai
 
 fun Frag.update(connection: Connection, dialect: Dialect = Postgres): Either<SqlFailure, Int> =
     measured(this, dialect) {
-        connection.prepare(sql, ::bind) { statement ->
+        connection.prepare(text, ::bind) { statement ->
             Either.catch { statement.executeUpdate() }.mapLeft { it.asSqlFailure() }
         }
     }

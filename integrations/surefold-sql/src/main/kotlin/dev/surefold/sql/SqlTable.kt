@@ -34,3 +34,9 @@ value class SqlTable private constructor(
 
 /** A table takes no `?`: its name is part of the statement's text, so its bind carries it and writes nothing. */
 fun tableBind(table: SqlTable): Bind = Bind(0, table) { _, _ -> }
+
+/** What the plugin emits for a table hole: [table] is written over the [TABLE_SLOT] at [at] in the statement. */
+fun tableBind(table: SqlTable, at: Int): Bind = Bind(0, table, at) { _, _ -> }
+
+/** How a stored statement marks a table chosen at run time. */
+internal const val TABLE_SLOT = "{table}"

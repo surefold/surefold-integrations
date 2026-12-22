@@ -126,9 +126,9 @@ private fun spliceStatement(tenant: Tenant, sql: String, ctes: Set<String>): Spl
     }
 }
 
-private class Tok(val text: String, val start: Int, val end: Int, val depth: Int, val word: Boolean)
+internal class Tok(val text: String, val start: Int, val end: Int, val depth: Int, val word: Boolean)
 
-private fun tokenize(sql: String): List<Tok>? = readTokens(sql, 0, 0, emptyList())
+internal fun tokenize(sql: String): List<Tok>? = readTokens(sql, 0, 0, emptyList())
 
 private class Step(val index: Int, val depth: Int, val tokens: List<Tok>)
 
@@ -149,6 +149,7 @@ private fun tokenAt(sql: String, index: Int, depth: Int, acc: List<Tok>): Step? 
         char == ')' -> closeParen(index, depth, acc)
         char == ',' || char == '.' -> punct(sql, index, depth, acc)
         char.isLetter() || char == '_' -> word(sql, index, depth, acc)
+        char == HOLE_OPEN -> slot(sql, index, depth, acc)
         else -> Step(index + 1, depth, acc)
     }
 }
@@ -183,6 +184,13 @@ private fun punct(sql: String, index: Int, depth: Int, acc: List<Tok>): Step =
 
 private fun word(sql: String, index: Int, depth: Int, acc: List<Tok>): Step {
     val end = wordEnd(sql, index + 1)
+    return Step(end, depth, acc + Tok(sql.substring(index, end), index, end, depth, true))
+}
+
+/** A [tableSlot], read as one word. */
+private fun slot(sql: String, index: Int, depth: Int, acc: List<Tok>): Step {
+    val end = sql.indexOf(HOLE_CLOSE, index) + 1
+    if (end == 0) return Step(index + 1, depth, acc)
     return Step(end, depth, acc + Tok(sql.substring(index, end), index, end, depth, true))
 }
 
