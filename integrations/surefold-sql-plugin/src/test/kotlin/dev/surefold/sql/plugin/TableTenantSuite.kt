@@ -34,7 +34,6 @@ object TableTenantSuite : Suite() {
         listOf(
             "select id from people order by id from \$table",
             "select id from people order by id join \$table on true",
-            "select id from \$table -- all of them",
         ).forEachIndexed { index, text ->
             test("a table slot the splice adds no predicate for is refused: $text") {
                 val needle = "Questions.q0: the tenant predicate cannot be added for a SqlTable hole here"
@@ -42,14 +41,28 @@ object TableTenantSuite : Suite() {
             }
         }
 
-        MISREAD.forEachIndexed { index, (text, what) ->
-            test("a tenant statement with a table hole is refused where Postgres reads it otherwise: $text") {
-                val needle = "Questions.q0: a tenant statement with a SqlTable hole cannot hold $what"
-                refused("slot-misread-$index", questions(listOf(text), ""), needle)
+        test("a table hole gets its predicate where Postgres reads a name, comment or string its own way") {
+            val catalog = ok("slot-read", questions(READ.map { it.first }, "")).catalog.readText().lines()
+            READ.forEachIndexed { index, (text, stored) ->
+                withClue(text) { catalog.contains("Questions.q$index $stored") shouldBe true }
             }
         }
 
-        test("a tenant statement with a table hole keeps the harmless forms of what is refused") {
+        listOf(
+            "select t.id2 from people p join \$table t (tenant_id, id2) on true",
+            "select p.id from \$table p join public.people as t (tenant_id, id2) on true",
+        ).forEachIndexed { index, text ->
+            test("a joined column list that names the tenant column is refused beside a table hole: $text") {
+                refused("slot-columns-$index", questions(listOf(text), ""), "the plugin can name: join")
+            }
+        }
+
+        test("a joined column list written U&\"...\" is refused beside a table hole") {
+            val text = "select t.b from people p join \$table t (U&\\\"tenant\\\\005fid\\\", b) on true"
+            refused("slot-unicode", questions(listOf(text), ""), "the plugin can name: U&")
+        }
+
+        test("a tenant statement with a table hole takes the plain forms of those too") {
             val texts = listOf(
                 "select t.id from \$table t where t.name = E'x' /* a */ /* b */ or t.\\\"offset\\\" = 1",
                 "select t.id from people p join \$table t on (t.id = p.id)",
@@ -60,6 +73,8 @@ object TableTenantSuite : Suite() {
                 "delete from \$table t returning t.id as join",
                 "select t.* from \$table t",
                 "select t.id from \$table t join unnest(\$id) as x(v) on x.v = t.id",
+                "select t.id from \$table t join lateral unnest(array[t.tenant_id]) as x(v) on true",
+                "select t.id as distinct from \$table t",
             )
             val catalog = ok("slot-harmless", questions(texts, "")).catalog.readText()
             catalog.lines().count { "t.tenant_id = $CALL" in it } shouldBe texts.size
@@ -93,31 +108,40 @@ object TableTenantSuite : Suite() {
 
 private const val CALL = "app.current_tenant()"
 
-private const val KEYWORD = "a keyword as a name"
+private fun p(name: String): String = "$name.tenant_id = $CALL"
 
-private const val CHARACTER = "a character past ASCII, other than a letter, in an unquoted name"
-
-private const val ESCAPE = "a backslash beside an E'...' string"
-
-private const val COLUMNS = "a column list on a joined table's alias"
-
-/** The splice misreads each of these, and would leave the predicate out of force. */
-private val MISREAD = listOf(
-    "delete from \$table t where t.offset = 1 or t.id = \$id" to KEYWORD,
-    "select t.id from \$table t where t . limit = 1 or t.id = \$id" to KEYWORD,
-    "delete from \$table where \u20AClimit = 1 or id = \$id" to CHARACTER,
-    "delete from \$table where limit\u20AC = 1 or id = \$id" to CHARACTER,
-    "delete from \$table t\uE001 using people t where t.id = 1" to CHARACTER,
-    "delete from \$table t\u20AC using people t where t.id = 1" to CHARACTER,
-    "delete from \$table e\u0301 using people e where e.id = 1" to CHARACTER,
-    "delete from \$table \u20AC using people where people.id = 1" to CHARACTER,
-    "select id from \$table where rank(1) within group (order by id) > 1 or id = \$id" to "within group",
-    "update \$table set name = \$id where nick = E'\\\\'' or nick <> e'\\\\''" to ESCAPE,
-    "delete from \$table where nick = E'a'\\n'\\\\'' or nick <> E'b'\\n'\\\\''" to ESCAPE,
-    "delete from \$table /* was: /* soft */ where id = 1 */" to "a comment inside a comment",
-    "select t.id2 from people p join \$table t (tenant_id, id2) on true" to COLUMNS,
-    "select p.id from \$table p join public.people as t (tenant_id, id2) on true" to COLUMNS,
-    "delete from \$table where id = 1 -- c\\r or true\\n" to "a carriage return in a comment",
+private val READ = listOf(
+    "delete from \$table t where t.offset = 1 or t.id = \$id" to
+        "delete from {table} t where ${p("t")} and ( t.offset = 1 or t.id = ?)",
+    "select t.id from \$table t where t . limit = 1 or t.id = \$id" to
+        "select t.id from {table} t where ${p("t")} and ( t . limit = 1 or t.id = ?)",
+    "delete from \$table where \u20AClimit = 1 or id = \$id" to
+        "delete from {table} where ${p("{table}")} and ( \u20AClimit = 1 or id = ?)",
+    "delete from \$table where limit\u20AC = 1 or id = \$id" to
+        "delete from {table} where ${p("{table}")} and ( limit\u20AC = 1 or id = ?)",
+    "delete from \$table t\uE001 using people t where t.id = 1" to
+        "delete from {table} t\uE001 using people t where ${p("t\uE001")} and ${p("t")} and t.id = 1",
+    "delete from \$table t\u20AC using people t where t.id = 1" to
+        "delete from {table} t\u20AC using people t where ${p("t\u20AC")} and ${p("t")} and t.id = 1",
+    "delete from \$table e\u0301 using people e where e.id = 1" to
+        "delete from {table} e\u0301 using people e where ${p("e\u0301")} and ${p("e")} and e.id = 1",
+    "delete from \$table \u20AC using people where people.id = 1" to
+        "delete from {table} \u20AC using people where ${p("\u20AC")} and ${p("people")} and people.id = 1",
+    "select id from \$table where rank(1) within group (order by id) > 1 or id = \$id" to
+        "select id from {table} where ${p("{table}")} and ( rank(1) within group (order by id) > 1 or id = ?)",
+    "update \$table set name = \$id where nick = E'\\\\'' or nick <> e'\\\\''" to
+        "update {table} set name = ? where ${p("{table}")} and ( nick = E'\\\\'' or nick <> e'\\\\'')",
+    "delete from \$table where nick = E'a'\\n'\\\\'' or nick <> E'b'\\n'\\\\''" to
+        "delete from {table} where ${p("{table}")} and ( nick = E'a'\\n'\\\\'' or nick <> E'b'\\n'\\\\'')",
+    "delete from \$table /* was: /* soft */ where id = 1 */" to
+        "delete from {table} /* was: /* soft */ where id = 1 */ where ${p("{table}")}",
+    "delete from \$table where id = 1 -- c\\r or true\\n" to
+        "delete from {table} where ${p("{table}")} and ( id = 1 -- c\\r or true\\n\\n)",
+    "select id from \$table -- all of them" to
+        "select id from {table} -- all of them\\nwhere ${p("{table}")}",
+    "with x as (select id from \$table t\u20AC) select id from x where id in (select id from \$table)" to
+        "with x as (select id from {table} t\u20AC where ${p("t\u20AC")}) select id from x where id in " +
+        "(select id from {table} where ${p("{table}")})",
 )
 
 private val SPLICED = listOf(

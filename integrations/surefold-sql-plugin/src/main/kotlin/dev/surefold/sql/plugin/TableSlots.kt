@@ -12,15 +12,16 @@ private const val INTO_SLOT = "writing into a SqlTable needs Scope.Unscoped: the
 
 private const val PREDICATE_OPEN = '\uE002'
 
-private const val PREDICATE_NAMED = '\uE003'
+internal const val PREDICATE_NAMED = '\uE003'
 
-private const val PREDICATE_CLOSE = '\uE004'
+private const val PREDICATE_CLOSE = "$PREDICATE_OPEN$PREDICATE_NAMED"
 
-private val PREDICATE_MARK = Regex("$PREDICATE_OPEN\\d+$PREDICATE_NAMED|[$PREDICATE_OPEN-$PREDICATE_CLOSE]")
+/** Around a predicate the splice added: `OPEN 0 NAMED` before it, and the same with no number after it. */
+internal val PREDICATE_MARK = Regex("$PREDICATE_OPEN\\d*$PREDICATE_NAMED")
 
 private val TABLE_WORD = setOf("from", "join", "into", "update")
 
-private val STATEMENT_START = setOf("select", "insert", "update", "delete", "with")
+internal val STATEMENT_START = setOf("select", "insert", "update", "delete", "with")
 
 /** A table hole while the plugin works on the text: a word no statement can hold, so it is never the author's. */
 internal fun tableSlot(number: Int): String = "$HOLE_OPEN$number$HOLE_CLOSE"
@@ -55,7 +56,7 @@ private fun holeAt(marked: String, number: Int): Int =
     Regex("(?<!$PREDICATE_NAMED)${tableSlot(number)}").find(marked)?.range?.first ?: error("table slot $number is lost")
 
 private fun predicates(marked: String, number: Int): List<IntRange> =
-    Regex("$PREDICATE_OPEN$number$PREDICATE_NAMED[^$PREDICATE_CLOSE]*$PREDICATE_CLOSE").findAll(marked)
+    Regex("$PREDICATE_OPEN$number$PREDICATE_NAMED[^$PREDICATE_OPEN]*$PREDICATE_CLOSE").findAll(marked)
         .map { it.range }.toList()
 
 /** [spliceTenant] for a statement with [count] table holes, refused unless each table it reads got its predicate. */
@@ -78,76 +79,7 @@ internal fun tableProblem(marked: String, count: Int, unscoped: Boolean): String
     !slotsNameTables(marked, count) -> MISPLACED
     unscoped -> null
     writesIntoSlot(marked) -> INTO_SLOT
-    else -> misread(marked)?.let { "a tenant statement with a SqlTable hole cannot hold $it" }
-}
-
-/** What Postgres reads differently from [tokenize], which could leave the added predicate out of force. */
-private fun misread(marked: String): String? {
-    val tokens = tokenize(marked).orEmpty()
-    return misreadText(marked) ?: when {
-        tokens.spans() != tokenize(asPostgresReads(marked)).orEmpty().spans() ->
-            "a character past ASCII, other than a letter, in an unquoted name"
-
-        tokens.indices.any { tokens[it].text.lowercase() in KEYWORDS && followsDot(marked, tokens, it) } ->
-            "a keyword as a name"
-
-        tokens.zipWithNext().any { (within, group) ->
-            within.text.equals("within", true) && group.text.equals("group", true)
-        } -> "within group"
-
-        tokens.indices.any { renamesColumns(tokens, it) } -> "a column list on a joined table's alias"
-
-        else -> null
-    }
-}
-
-private val KEYWORDS = RESERVED + AFTER_WHERE
-
-/** A string, quoted name or comment, where [tokenize] sees one. */
-private val LEXEME = Regex("""'(?:[^']++|'')*+'|"[^"]*"|--[^\n]*|/\*[\s\S]*?\*/""")
-
-private val ESCAPE_PREFIX = Regex("(?i)(?<![a-z0-9_])e$")
-
-private fun misreadText(marked: String): String? {
-    val found = LEXEME.findAll(marked).toList()
-    val strings = found.filter { it.value.startsWith("'") }
-    // A string on the next line continues the one before it, and reads escapes if that one does.
-    val escapes = strings.any { '\\' in it.value } && strings.any { escapePrefixed(marked, it) }
-    if (escapes) return "a backslash beside an E'...' string"
-    return found.firstNotNullOfOrNull { misreadComment(it.value) }
-}
-
-private fun escapePrefixed(marked: String, string: MatchResult): Boolean =
-    ESCAPE_PREFIX.containsMatchIn(marked.substring(0, string.range.first).takeLast(2))
-
-private fun misreadComment(text: String): String? = when {
-    text.startsWith("/*") && text.indexOf("/*", 2) > 0 -> "a comment inside a comment"
-    text.startsWith("--") && '\r' in text.dropLast(1) -> "a carriage return in a comment"
     else -> null
-}
-
-private fun List<Tok>.spans(): List<Pair<Int, Int>> = map { it.start to it.end }
-
-/** Whether [at] is the `offset` of `t.offset`, and not the `from` of `t.* from`. */
-private fun followsDot(marked: String, tokens: List<Tok>, at: Int): Boolean {
-    val dot = tokens.getOrNull(at - 1)?.takeIf { it.text == "." } ?: return false
-    return !marked.substring(dot.end, tokens[at].start).trimStart().startsWith("*")
-}
-
-/** Every character past ASCII is part of a name to Postgres, as a letter is to [tokenize]. */
-private fun asPostgresReads(marked: String): String {
-    val slots = SLOT.findAll(marked).flatMap { listOf(it.range.first, it.range.last) }.toSet()
-    return marked.mapIndexed { at, char -> if (char > '\u007F' && at !in slots) 'x' else char }.joinToString("")
-}
-
-/** `join orders t (tenant_id, …)`, where the tenant column's name is given to another column. */
-private fun renamesColumns(tokens: List<Tok>, at: Int): Boolean {
-    if (!tokens[at].text.equals("join", true)) return false
-    val table = if (tokens.getOrNull(at + 1)?.text.equals("lateral", true)) at + 2 else at + 1
-    val named = generateSequence(table + 1) { it + 2 }.first { tokens.getOrNull(it)?.text != "." }
-    val alias = if (tokens.getOrNull(named)?.text.equals("as", true)) named + 1 else named
-    val word = tokens.getOrNull(alias) ?: return false
-    return word.word && word.text.lowercase() !in RESERVED && tokens.getOrNull(alias + 1)?.text == "("
 }
 
 private fun writesIntoSlot(marked: String): Boolean = tokenize(marked).orEmpty()
@@ -166,24 +98,20 @@ private fun slotsNameTables(marked: String, count: Int): Boolean {
 private fun namesTable(sql: String, tokens: List<Tok>, at: Int): Boolean {
     val before = tokens.getOrNull(at - 1) ?: return false
     val gap = sql.substring(before.end, tokens[at].start)
-    val word = before.text.lowercase()
+    val word = before.keyword
     val placed = if (gap.isBlank()) word in TABLE_WORD else word == "null" && gap.trim() == "::"
-    return placed && isKeyword(sql, tokens, at - 1, word) && standsAlone(sql, tokens, at, word == "into")
+    return placed && isKeyword(tokens, at - 1, word) && standsAlone(sql, tokens, at, word == "into")
 }
 
-/**
- * Whether [word] at [at] opens a table position: `p.into` is a column, `extract(year from …)` and
- * `is distinct from …` take a value, and an `update` that starts no statement is a column or a row lock.
- */
-private fun isKeyword(sql: String, tokens: List<Tok>, at: Int, word: String): Boolean {
+/** Whether [word] at [at] opens a table position: `extract(year from …)` takes a value, `for update` locks rows. */
+private fun isKeyword(tokens: List<Tok>, at: Int, word: String): Boolean {
     val group = (at downTo 0).firstOrNull { tokens[it].text == "(" && tokens[it].depth < tokens[at].depth }
     val start = if (group == null) 0 else group + 1
-    val first = tokens[start].text.lowercase()
-    val before = tokens.getOrNull(at - 1)?.text?.lowercase()
+    val first = tokens[start].keyword
     return when (word) {
-        "from" -> first in STATEMENT_START && before != "distinct" && !followsDot(sql, tokens, at)
-        "update" -> at == start || (first == "with" && before == ")")
-        else -> !followsDot(sql, tokens, at)
+        "from" -> first in STATEMENT_START
+        "update" -> at == start || (first == "with" && tokens.getOrNull(at - 1)?.text == ")")
+        else -> true
     }
 }
 
