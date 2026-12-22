@@ -6,8 +6,9 @@ package dev.surefold.sql
  * alone. An `on conflict do update` gains it as well, so an upsert that meets another tenant's row changes nothing and
  * returns no row. A [SqlTable] hole names the statement's table at run time, after `from`, `join`, `into` or `update`
  * or in `null::`. In a tenant statement that table gains the predicate too, unless it is one the module's catalog,
- * loaded by [QueryRegistry.loadInstalled], lists as untenanted; writing into one needs [Scope.Unscoped]. Reaching this
- * function throws before any prepare.
+ * loaded by [QueryRegistry.loadInstalled], lists as untenanted; writing into one needs [Scope.Unscoped]. An insert's
+ * select into a tenant table gets the tenant as its first column, so its `order by`, `group by` and `distinct on` name
+ * columns and do not number them. Reaching this function throws before any prepare.
  */
 fun sql(text: String, scope: Scope? = null): Frag = text.run { scope.run { unrewritten() } }
 
