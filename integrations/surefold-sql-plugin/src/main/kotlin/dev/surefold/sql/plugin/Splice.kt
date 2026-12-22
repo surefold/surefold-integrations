@@ -166,8 +166,17 @@ private fun lineCommentEnd(sql: String, index: Int): Int {
 private fun isBlockComment(sql: String, index: Int): Boolean = sql[index] == '/' && sql.getOrNull(index + 1) == '*'
 
 private fun blockComment(sql: String, index: Int, depth: Int, acc: List<Tok>): Step? {
-    val close = sql.indexOf("*/", index + 2)
-    return if (close < 0) null else Step(close + 2, depth, acc)
+    val end = blockCommentEnd(sql, index + 2, 1) ?: return null
+    return Step(end, depth, acc)
+}
+
+/** Postgres nests block comments: each inner one closes before the one around it does. */
+private tailrec fun blockCommentEnd(sql: String, index: Int, open: Int): Int? = when {
+    open == 0 -> index
+    index >= sql.length -> null
+    sql.startsWith("*/", index) -> blockCommentEnd(sql, index + 2, open - 1)
+    isBlockComment(sql, index) -> blockCommentEnd(sql, index + 2, open + 1)
+    else -> blockCommentEnd(sql, index + 1, open)
 }
 
 private fun quoted(sql: String, index: Int, quote: Char, depth: Int, acc: List<Tok>): Step? {

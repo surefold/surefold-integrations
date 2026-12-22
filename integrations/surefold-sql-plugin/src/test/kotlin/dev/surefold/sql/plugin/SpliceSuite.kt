@@ -293,6 +293,18 @@ object SpliceSuite : Suite() {
                 "select id from a where ${t("a")} and x = \$1 and y = \$2"
         }
 
+        test("a block comment ends where its outermost one does, so nothing after a nested one is hidden or read") {
+            listOf(
+                "/* a /* b */ -- c */", "/* a /* b */ ' */", "/*/* b */*/", "/* /* /* c */ */ from b */",
+                "/* a */", "/*/ a */",
+            ).forEach { comment ->
+                spliced("select 1 $comment from a") shouldBe "select 1 $comment from a where ${t("a")}"
+                spliced("delete from a $comment where id in (select id from b)") shouldBe
+                    "delete from a $comment where ${t("a")} and id in (select id from b where ${t("b")})"
+            }
+            refused("select 1 /* a /* b */ from a")
+        }
+
         test("the values tuple a batch repeats is found once, and anything else is left to a JDBC batch") {
             val tenant = "insert into p (tenant_id, a, b) values ($CALL, ?, ?)"
             valuesTuple(tenant, TENANT) shouldBe tenant.indexOf("($CALL")..tenant.lastIndexOf(')')
