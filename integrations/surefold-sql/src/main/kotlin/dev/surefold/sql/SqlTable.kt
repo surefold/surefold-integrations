@@ -19,6 +19,9 @@ value class SqlTable private constructor(
         return quoted
     }
 
+    /** The name as the plugin's `untenantedTable` list writes it: `public.bookings`. */
+    internal val listed: String get() = quoted.replace("\"", "")
+
     companion object {
         private val PART = Regex("[A-Za-z0-9_]+")
 
@@ -45,6 +48,13 @@ fun tableBind(table: SqlTable): Bind = Bind(0, table) { _, _ -> }
 
 /** What the plugin emits for a table hole: [table] is written over the [TABLE_SLOT] at [at] in the statement. */
 fun tableBind(table: SqlTable, at: Int): Bind = Bind(0, table, at) { _, _ -> }
+
+/**
+ * What the plugin emits for a table hole of a tenant statement: the tenant predicate added for it runs from
+ * [predicateStart] to before [predicateEnd], and opens with a [TABLE_SLOT] of its own when the table has no alias.
+ */
+fun tableBind(table: SqlTable, at: Int, predicateStart: Int, predicateEnd: Int): Bind =
+    Bind(0, table, at, predicateStart until predicateEnd) { _, _ -> }
 
 /** How a stored statement marks a table chosen at run time. */
 internal const val TABLE_SLOT = "{table}"

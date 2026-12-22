@@ -58,7 +58,7 @@ Recommended and chosen: the runtime type.
       `Frag` expands the slot at execution; the catalog stores the marked template.
       Done when: plugin stories check the compiled template, each refused position's diagnostic, and a statement
       run against two tables keeps one query id.
-- [ ] **`sql/table-tenant`**: the tenant predicate is added at run time for a table slot, skipped for an
+- [x] **`sql/table-tenant`**: the tenant predicate is added at run time for a table slot, skipped for an
       untenanted table and for `Scope.Unscoped`.
       Done when: stories prove the spliced text for a tenant table, an untenanted one and an unscoped statement,
       and that an insert into a run-time table is refused unless the statement is `Scope.Unscoped`.

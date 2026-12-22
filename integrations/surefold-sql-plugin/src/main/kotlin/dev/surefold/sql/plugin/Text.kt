@@ -95,15 +95,19 @@ internal fun <T> trimPieces(pieces: List<Piece<T>>): List<Piece<T>>? {
     return splitMarked(marked.trimIndent(), pieces, emptyList())
 }
 
-internal fun encodeCatalog(rows: List<Pair<String, String>>): String = buildString {
+/** [untenanted] is what the runtime drops the tenant predicate of a table slot for, one table to a line. */
+internal fun encodeCatalog(rows: List<Pair<String, String>>, untenanted: Set<String>): String = buildString {
     append("v1\n")
+    untenanted.forEach { append("@untenanted ").append(escaped(it)).append('\n') }
     rows.forEach { (id, text) ->
         append(id)
         append(' ')
-        append(text.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r"))
+        append(escaped(text))
         append('\n')
     }
 }
+
+private fun escaped(text: String): String = text.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
 
 private fun columnList(raw: String): List<String>? {
     val body = withoutDistinct(raw.trim()) ?: return null

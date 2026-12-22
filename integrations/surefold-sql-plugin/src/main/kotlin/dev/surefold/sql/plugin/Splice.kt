@@ -6,7 +6,7 @@ package dev.surefold.sql.plugin
  * ignored. It is a denylist: a table it does not name is spliced, and fails at runtime if it has no [column].
  */
 internal class Tenant(val column: String, val predicate: String, untenanted: Collection<String> = emptyList()) {
-    private val untenanted = untenanted.map { it.lowercase() }.toSet()
+    val untenanted: Set<String> = untenanted.map { it.lowercase() }.toSet()
 
     fun scopes(table: String): Boolean = table.lowercase() !in untenanted
 }
@@ -25,7 +25,7 @@ private val JOIN_WORD = setOf("join", "inner", "left", "right", "full", "cross",
 
 private val SET_WORD = setOf("union", "except", "intersect")
 
-private val RESERVED = CLAUSE + JOIN_WORD + setOf("on", "using", "as")
+internal val RESERVED = CLAUSE + JOIN_WORD + setOf("on", "using", "as")
 
 /**
  * The one `values (…)` tuple of an insert, as offsets of its parentheses, when a batch can repeat it: it holds only
@@ -232,7 +232,7 @@ private fun spliceArms(tenant: Tenant, sql: String, tokens: List<Tok>, cut: Int,
 /** The refusal for an item the plugin cannot name, quoting the statement from where that item starts. */
 private fun unnamed(sql: String, tokens: List<Tok>, at: Int): Splice.Broken {
     val start = tokens.getOrNull(at)?.start ?: return Splice.Broken(UNNAMED)
-    val rest = sql.substring(start).replace(Regex("""\s+"""), " ")
+    val rest = unmarked(sql.substring(start)).replace(Regex("""\s+"""), " ")
     val quoted = if (rest.length > QUOTED) rest.take(QUOTED) + "..." else rest
     return Splice.Broken("$UNNAMED: $quoted")
 }
@@ -536,7 +536,7 @@ private fun afterWhere(
 }
 
 /** A where's condition runs to the next of these at its own depth; `from` is not one (`is distinct from`). */
-private val AFTER_WHERE = setOf(
+internal val AFTER_WHERE = setOf(
     "group", "having", "window", "order", "limit", "offset", "fetch", "for", "returning", "union", "except",
     "intersect",
 )
@@ -553,7 +553,10 @@ private fun clauseStart(sql: String, tokens: List<Tok>, cursor: Int): Int =
     tokens.getOrNull(cursor)?.start ?: sql.length
 
 private fun predicate(tenant: Tenant, names: List<Named>): String =
-    names.joinToString(" and ") { "${it.qualifier}.${tenant.column} = ${tenant.predicate}" }
+    names.joinToString(" and ") { name ->
+        val text = "${name.qualifier}.${tenant.column} = ${tenant.predicate}"
+        if (SLOT.matches(name.table)) markedPredicate(name.table.drop(1).dropLast(1), text) else text
+    }
 
 private fun List<Named>.stored(tenant: Tenant, ctes: Set<String>): List<Named> = filter { name ->
     !name.function && tenant.scopes(name.table) &&

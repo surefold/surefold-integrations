@@ -17,7 +17,8 @@ internal const val BATCH_ROW_CAP = 256
 private class ValuesShape(val prefix: String, val tuple: String, val suffix: String, val width: Int)
 
 /** The plugin found the tuple when it compiled the statement; the runtime only cuts the text at those offsets. */
-private fun Frag.valuesShape(): ValuesShape? = tuple?.let { range ->
+private fun Frag.valuesShape(): ValuesShape? = sent().run {
+    val range = tuple ?: return null
     val values = text.substring(range.first, range.last + 1)
     ValuesShape(text.substring(0, range.first), values, text.substring(range.last + 1), values.count { it == '?' })
 }
@@ -188,7 +189,7 @@ private fun <R, A> Frag.eachReturning(
     rows: List<A>,
     codec: DbCodec<A>,
     row: DbCodec<R>,
-): Either<SqlFailure, List<R>> = connection.prepare(text, {}) { statement ->
+): Either<SqlFailure, List<R>> = connection.prepare(sent().text, {}) { statement ->
     rows.fold(ok(emptyList<R>())) { acc, value ->
         acc.flatMap { soFar ->
             Either.catch {
@@ -208,7 +209,7 @@ private fun <R, A> Frag.generatedKeys(
     codec: DbCodec<A>,
     row: DbCodec<R>,
     dialect: Dialect,
-): Either<SqlFailure, List<R>> = connection.prepare(text, {}, generatedKeys = true) { statement ->
+): Either<SqlFailure, List<R>> = connection.prepare(sent().text, {}, generatedKeys = true) { statement ->
     groups(rows, chunkSize(codec.placeholders, dialect.maxParameters)).fold(ok(emptyList<R>())) { acc, chunk ->
         acc.flatMap { soFar ->
             sendChunk(statement, chunk, codec).flatMap {
@@ -235,7 +236,7 @@ private fun <A> Frag.addBatch(
     rows: List<A>,
     codec: DbCodec<A>,
     dialect: Dialect,
-): Either<SqlFailure, Int> = connection.prepare(text, {}) { statement ->
+): Either<SqlFailure, Int> = connection.prepare(sent().text, {}) { statement ->
     groups(rows, chunkSize(codec.placeholders, dialect.maxParameters)).fold(ok(0)) { acc, chunk ->
         acc.flatMap { total ->
             sendChunk(statement, chunk, codec).map { counts -> total + counts.sumOf(::rowsCounted) }

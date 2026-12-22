@@ -115,7 +115,7 @@ internal fun <R : Any> openCursor(
         )
     }
     val started = System.nanoTime()
-    val opened = Either.catch { connection.prepareStatement(query.frag.text) }
+    val opened = Either.catch { connection.prepareStatement(query.frag.sent().text) }
         .mapLeft { it.asSqlFailure() }
         .flatMap { statement -> executed(query, statement).map { rows -> statement to rows } }
         .mapLeft { it.classifiedBy(dialect) }
