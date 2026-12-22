@@ -163,7 +163,7 @@ private fun spliceStatement(tenant: Tenant, sql: String, ctes: Set<String>): Spl
         "select" -> spliceSelect(tenant, sql, tokens, ctes)
         "update" -> spliceUpdate(tenant, sql, tokens, ctes)
         "delete" -> spliceDelete(tenant, sql, tokens, ctes)
-        "insert" -> spliceInsert(tenant, sql, tokens, ctes)
+        "insert" -> spliceUpsert(tenant, sql, tokens, ctes)
         "with" -> spliceWith(tenant, sql, tokens, ctes)
         else -> Splice.Broken(UNNAMED)
     }
@@ -431,6 +431,33 @@ private fun spliceDelete(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
     return Splice.Ready(apply(sql, edits))
 }
 
+/** An insert, whose `do update` first gets the predicate: the row it conflicts with can be another tenant's. */
+private fun spliceUpsert(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: Set<String>): Splice {
+    val action = onConflictAt(tokens, 0)?.let { findWord(tokens, it, "do") }?.plus(1)
+    if (action == null || tokens.getOrNull(action).isWord("nothing")) return spliceInsert(tenant, sql, tokens, ctes)
+    val target = findWord(tokens, 0, "into")?.let { parseItem(tokens, it + 1, columnList = true) } as? Item.Ready
+    val updates = tokens.getOrNull(action).isWord("update") && tokens.getOrNull(action + 1).isWord("set")
+    if (target == null || !updates) return unnamed(sql, tokens, action)
+    val own = listOf(target.name).stored(tenant, emptySet())
+    // In a do update, excluded is the row that was not inserted.
+    if (own.any { folded(it.qualifier) == "excluded" }) return unnamed(sql, tokens, 0)
+    val guarded = if (own.isEmpty()) sql else apply(sql, conflictEdits(tenant, sql, tokens, action + 1, own))
+    return spliceInsert(tenant, guarded, tokenize(guarded).orEmpty(), ctes)
+}
+
+/** The predicate in the `where` of the `do update set` whose `set` is at [set], before any `returning`. */
+private fun conflictEdits(
+    tenant: Tenant,
+    sql: String,
+    tokens: List<Tok>,
+    set: Int,
+    own: List<Named>,
+): List<Pair<Int, String>> {
+    val end = findWord(tokens, set, "returning") ?: tokens.size
+    val where = findWord(tokens, set, "where")?.takeIf { it < end } ?: end
+    return predicateEdit(tenant, sql, tokens, where, own)
+}
+
 private fun spliceInsert(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: Set<String>): Splice {
     val into = findWord(tokens, 0, "into") ?: return Splice.Broken(UNNAMED)
     val target = parseItem(tokens, into + 1, columnList = true)
@@ -527,13 +554,16 @@ private fun insertQuery(tokens: List<Tok>, from: Int): Int? {
     return findWord(tokens, from, "with")?.takeIf { it < select } ?: select
 }
 
-/** The insert's own `on conflict`, which a `do nothing` or `do update` follows. `join a on conflict` names a column. */
+/** The insert's own `on conflict`, which a `do` and its action follow. `join a on conflict` names a column. */
 private fun onConflictAt(tokens: List<Tok>, from: Int): Int? {
-    val action = (from until tokens.size - 1).lastOrNull { at ->
-        tokens[at].isWord("do") && (tokens[at + 1].isWord("nothing") || tokens[at + 1].isWord("update"))
+    val action = (from until tokens.size).lastOrNull { at ->
+        tokens[at].isWord("do") && (at == tokens.lastIndex || tokens[at + 1].keyword in CONFLICT_ACTION)
     } ?: return null
     return (from until action).lastOrNull { tokens[it].isWord("on") && tokens[it + 1].isWord("conflict") }
 }
+
+/** `do select` is refused, but found, so that it is not taken for a column's name. */
+private val CONFLICT_ACTION = setOf("nothing", "update", "select")
 
 private fun prependSelectItem(tenant: Tenant, sql: String): String {
     val tokens = tokenize(sql).orEmpty()
@@ -938,7 +968,7 @@ private fun isReserved(token: Tok): Boolean = token.keyword in RESERVED
 
 private fun usableAlias(token: Tok): Boolean = token.word && token.depth == 0 && !isReserved(token)
 
-private fun Tok.isWord(text: String): Boolean = depth == 0 && keyword == text
+private fun Tok?.isWord(text: String): Boolean = this != null && depth == 0 && keyword == text
 
 private fun Tok.symbol(text: String): Boolean = this.text == text && depth == 0
 

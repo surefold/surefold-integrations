@@ -494,6 +494,42 @@ object SpliceSuite : Suite() {
             refused("with c as (select 1 from b join a z (tenant_id) on true) select 1 from c")
         }
 
+        test("an upsert updates only the tenant's own row") {
+            val into = "insert into a (tenant_id, id) values ($CALL, ?) on conflict (id)"
+            fun upsert(rest: String) = spliced("insert into a (id) values (?) on conflict (id) $rest")
+            upsert("do update set n = 1") shouldBe "$into do update set n = 1 where ${t("a")}"
+            upsert("do update set n = 1 returning id") shouldBe
+                "$into do update set n = 1 where ${t("a")} returning id"
+            upsert("do update set n = 1 -- c") shouldBe "$into do update set n = 1 -- c\nwhere ${t("a")}"
+            upsert("do update set n = 1 where a.n > 0 or a.n = ? returning id") shouldBe
+                "$into do update set n = 1 where ${t("a")} and ( a.n > 0 or a.n = ? ) returning id"
+            upsert("where n > 0 or b do update set n = 1") shouldBe
+                "$into where n > 0 or b do update set n = 1 where ${t("a")}"
+            upsert("do update set n = (select max(n) from b where x = 1)") shouldBe
+                "$into do update set n = (select max(n) from b where ${t("b")} and x = 1) where ${t("a")}"
+            upsert("do update set n = 1 returning id as where") shouldBe
+                "$into do update set n = 1 where ${t("a")} returning id as where"
+            upsert("do nothing returning id") shouldBe "$into do nothing returning id"
+        }
+
+        test("an upsert names its row by the insert's alias or whole table name, and may read a select") {
+            spliced("insert into a as x (id) values (?) on conflict (id) do update set n = 1") shouldBe
+                "insert into a as x (tenant_id, id) values ($CALL, ?) on conflict (id) do update set n = 1 " +
+                "where ${t("x")}"
+            spliced("insert into public.a (id) select id from b on conflict (id) do update set n = 1") shouldBe
+                "insert into public.a (tenant_id, id) select $CALL, id from b where ${t("b")} " +
+                "on conflict (id) do update set n = 1 where ${t("public.a")}"
+            val reads = "select id from c on conflict (id) do update set n = 1"
+            spliced("with c as (select 1 as id) insert into c (id) $reads") shouldBe
+                "with c as (select 1 as id) insert into c (tenant_id, id) select $CALL, id from c " +
+                "on conflict (id) do update set n = 1 where ${t("c")}"
+            refused("insert into a (id) values (?) on conflict (id) do select returning id")
+            refused("insert into a (id) values (?) on conflict (id) do")
+            refused("insert into a as Excluded (id) values (?) on conflict (id) do update set n = 1")
+            spliced("insert into users (id) values (?) on conflict (id) do update set n = 1", LISTED) shouldBe
+                "insert into users (id) values (?) on conflict (id) do update set n = 1"
+        }
+
         test("an insert's select keeps the space before on conflict") {
             val word = Tenant("tenant_id", "current_setting('t')::int")
             spliced("insert into b (id) select id from a on conflict do nothing", word) shouldBe
