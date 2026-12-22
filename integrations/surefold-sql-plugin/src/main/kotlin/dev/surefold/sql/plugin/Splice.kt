@@ -145,6 +145,7 @@ private fun tokenAt(sql: String, index: Int, depth: Int, acc: List<Tok>): Step? 
         isLineComment(sql, index) -> Step(lineCommentEnd(sql, index), depth, acc)
         isBlockComment(sql, index) -> blockComment(sql, index, depth, acc)
         char == '\'' || char == '"' -> quoted(sql, index, char, depth, acc)
+        isEscapeString(sql, index) -> escapeStringEnd(sql, index + 2)?.let { Step(it, depth, acc) }
         char == '(' -> Step(index + 1, depth + 1, acc + Tok("(", index, index + 1, depth, false))
         char == ')' -> closeParen(index, depth, acc)
         char == ',' || char == '.' -> punct(sql, index, depth, acc)
@@ -172,6 +173,21 @@ private fun quoted(sql: String, index: Int, quote: Char, depth: Int, acc: List<T
     val end = endQuote(sql, index + 1, quote) ?: return null
     val tokens = if (quote == '"') acc + Tok(sql.substring(index, end), index, end, depth, true) else acc
     return Step(end, depth, tokens)
+}
+
+/** Postgres's `E'…'`. A word is read whole, so an `e` met here starts one: `date'…'` is a plain string. */
+private fun isEscapeString(sql: String, index: Int): Boolean =
+    sql[index].equals('e', ignoreCase = true) && sql.getOrNull(index + 1) == '\''
+
+/** A string that goes on after a line break: Postgres reads the next part with the first part's escapes. */
+private val CONTINUED = Regex("""\s*\n\s*'""")
+
+private tailrec fun escapeStringEnd(sql: String, index: Int): Int? {
+    if (index >= sql.length) return null
+    if (sql[index] == '\\' || sql.startsWith("''", index)) return escapeStringEnd(sql, index + 2)
+    if (sql[index] != '\'') return escapeStringEnd(sql, index + 1)
+    val continued = CONTINUED.matchAt(sql, index + 1) ?: return index + 1
+    return escapeStringEnd(sql, continued.range.last + 1)
 }
 
 private fun closeParen(index: Int, depth: Int, acc: List<Tok>): Step? {
