@@ -76,8 +76,47 @@ private fun scoped(marked: String, number: Int): Boolean {
 internal fun tableProblem(marked: String, count: Int, unscoped: Boolean): String? = when {
     count == 0 -> null
     !slotsNameTables(marked, count) -> MISPLACED
-    !unscoped && writesIntoSlot(marked) -> INTO_SLOT
-    else -> null
+    unscoped -> null
+    writesIntoSlot(marked) -> INTO_SLOT
+    else -> misread(marked)?.let { "a tenant statement with a SqlTable hole cannot hold $it" }
+}
+
+/** What Postgres reads differently from [tokenize], which could leave the added predicate out of force. */
+private fun misread(marked: String): String? {
+    val tokens = tokenize(marked).orEmpty()
+    return when {
+        tokens.indices.any { keywordAsName(marked, tokens, it) } -> "a keyword as a name"
+        ESCAPE_STRING.containsMatchIn(marked) && '\\' in marked -> "a backslash beside an E'...' string"
+        NESTED_COMMENT.containsMatchIn(marked) -> "a comment inside a comment"
+        LONE_RETURN.containsMatchIn(marked) -> "a carriage return with no line feed"
+        tokens.indices.any { renamesColumns(tokens, it) } -> "a column list on a joined table's alias"
+        else -> null
+    }
+}
+
+private val ESCAPE_STRING = Regex("(?i)\\be'")
+
+private val NESTED_COMMENT = Regex("""/\*(?:(?!\*/)[\s\S])*?/\*""")
+
+private val LONE_RETURN = Regex("\r(?!\n)")
+
+private const val LAST_ASCII = '\u007F'
+
+/** `t.offset`, or a word Postgres reads as longer: any character past ASCII is part of a name there. */
+private fun keywordAsName(marked: String, tokens: List<Tok>, at: Int): Boolean {
+    val token = tokens[at]
+    val touching = listOfNotNull(marked.getOrNull(token.start - 1), marked.getOrNull(token.end))
+    return token.text.lowercase() in RESERVED + AFTER_WHERE &&
+        (tokens.getOrNull(at - 1)?.text == "." || touching.any { it > LAST_ASCII })
+}
+
+/** `join orders t (tenant_id, …)`, where the tenant column's name is given to another column. */
+private fun renamesColumns(tokens: List<Tok>, at: Int): Boolean {
+    if (!tokens[at].text.equals("join", true)) return false
+    val named = (at + 2..tokens.size step 2).first { tokens.getOrNull(it)?.text != "." }
+    val alias = if (tokens.getOrNull(named)?.text.equals("as", true)) named + 1 else named
+    val word = tokens.getOrNull(alias) ?: return false
+    return word.word && word.text.lowercase() !in RESERVED && tokens.getOrNull(alias + 1)?.text == "("
 }
 
 private fun writesIntoSlot(marked: String): Boolean = tokenize(marked).orEmpty()

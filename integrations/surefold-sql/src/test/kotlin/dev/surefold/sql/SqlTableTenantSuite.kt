@@ -6,8 +6,14 @@ import dev.surefold.fail.Either
 import dev.surefold.junit.Suite
 import dev.surefold.junit.shouldBe
 import java.io.File
+import java.io.IOException
+import java.net.URI
+import java.net.URL
 import java.net.URLClassLoader
+import java.net.URLConnection
+import java.net.URLStreamHandler
 import java.nio.file.Files
+import java.util.Collections
 
 object TenantTableSql {
     fun find(table: SqlTable, name: String): Query<NamedRow> =
@@ -81,6 +87,12 @@ object SqlTableTenantSuite : Suite() {
             install("v1\n${listed}hand.unreadable $HAND\nbroken\n").shouldBeLeft()
             hand("hand.unreadable").sent().text shouldBe SCOPED
 
+            val unread = object : ClassLoader(null) {
+                override fun getResources(name: String) = Collections.enumeration(listOf(UNREAD))
+            }
+            QueryRegistry.loadInstalled(unread).shouldBeLeft()
+            hand("hand.absent").sent().text shouldBe SCOPED
+
             install("v1\n${listed}hand.elsewhere $HAND\n", "v1\nhand.here $HAND\n").shouldBeRight()
             hand("hand.here").sent().text shouldBe SCOPED
             hand("hand.elsewhere").sent().text shouldBe "delete from $PLANS_NAME where true"
@@ -103,6 +115,14 @@ object SqlTableTenantSuite : Suite() {
             catalog shouldBe mapOf(QueryId("hand.only") to "select 1")
         }
     }
+
+    /** A catalog that is there and fails when read. */
+    private val UNREAD = URL.of(
+        URI("unread:sql.catalog"),
+        object : URLStreamHandler() {
+            override fun openConnection(url: URL): URLConnection = throw IOException("unreadable")
+        },
+    )
 
     private const val CALL = "app.current_tenant()"
 

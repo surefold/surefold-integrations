@@ -42,6 +42,23 @@ object TableTenantSuite : Suite() {
             }
         }
 
+        MISREAD.forEachIndexed { index, (text, what) ->
+            test("a tenant statement with a table hole is refused where Postgres reads it otherwise: $text") {
+                val needle = "Questions.q0: a tenant statement with a SqlTable hole cannot hold $what"
+                refused("slot-misread-$index", questions(listOf(text), ""), needle)
+            }
+        }
+
+        test("a tenant statement with a table hole keeps the harmless forms of what is refused") {
+            val texts = listOf(
+                "select t.id from \$table t where t.name = E'x' /* a */ /* b */ or t.\\\"offset\\\" = 1",
+                "select t.id from people p join \$table t on (t.id = p.id)",
+                "select t.id from \$table t join unnest(\$id) as x(v) on x.v = t.id",
+            )
+            val catalog = ok("slot-harmless", questions(texts, "")).catalog.readText()
+            catalog.lines().count { "t.tenant_id = $CALL" in it } shouldBe texts.size
+        }
+
         test("a refused from item is quoted with its slot marked as the catalog marks it") {
             val text = "select id from people right join \$table t on true"
             refused("slot-quoted", questions(listOf(text), ""), "can name: right join {table} t on true")
@@ -69,6 +86,25 @@ object TableTenantSuite : Suite() {
 }
 
 private const val CALL = "app.current_tenant()"
+
+private const val KEYWORD = "a keyword as a name"
+
+private const val ESCAPE = "a backslash beside an E'...' string"
+
+private const val COLUMNS = "a column list on a joined table's alias"
+
+/** The splice misreads each of these, and would leave the predicate out of force. */
+private val MISREAD = listOf(
+    "delete from \$table t where t.offset = 1 or t.id = \$id" to KEYWORD,
+    "select t.id from \$table t where t . limit = 1 or t.id = \$id" to KEYWORD,
+    "delete from \$table where \u20AClimit = 1 or id = \$id" to KEYWORD,
+    "delete from \$table where limit\u20AC = 1 or id = \$id" to KEYWORD,
+    "update \$table set name = \$id where nick = E'\\\\'' or nick <> e'\\\\''" to ESCAPE,
+    "delete from \$table /* was: /* soft */ where id = 1 */" to "a comment inside a comment",
+    "select t.id2 from people p join \$table t (tenant_id, id2) on true" to COLUMNS,
+    "select p.id from \$table p join public.people as t (tenant_id, id2) on true" to COLUMNS,
+    "delete from \$table where id = 1 -- c\\r or true\\n" to "a carriage return with no line feed",
+)
 
 private val SPLICED = listOf(
     "select id from \$table t where t.id = \$id" to "select id from {table} t where t.tenant_id = $CALL and t.id = ?",

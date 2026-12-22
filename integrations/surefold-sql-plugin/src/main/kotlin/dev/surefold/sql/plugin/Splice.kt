@@ -25,7 +25,7 @@ private val JOIN_WORD = setOf("join", "inner", "left", "right", "full", "cross",
 
 private val SET_WORD = setOf("union", "except", "intersect")
 
-private val RESERVED = CLAUSE + JOIN_WORD + setOf("on", "using", "as")
+internal val RESERVED = CLAUSE + JOIN_WORD + setOf("on", "using", "as")
 
 /**
  * The one `values (…)` tuple of an insert, as offsets of its parentheses, when a batch can repeat it: it holds only
@@ -536,7 +536,7 @@ private fun afterWhere(
 }
 
 /** A where's condition runs to the next of these at its own depth; `from` is not one (`is distinct from`). */
-private val AFTER_WHERE = setOf(
+internal val AFTER_WHERE = setOf(
     "group", "having", "window", "order", "limit", "offset", "fetch", "for", "returning", "union", "except",
     "intersect",
 )
