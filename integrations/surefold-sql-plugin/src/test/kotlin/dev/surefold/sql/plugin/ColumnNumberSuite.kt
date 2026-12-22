@@ -44,6 +44,22 @@ object ColumnNumberSuite : Suite() {
             spliced("insert into a (id) select all id from users order by id") shouldBe
                 "insert into a (tenant_id, id) select all $CALL, id from users order by id"
             refused("insert into a (id) select all id from users order by 1")
+            listOf("3 = all (array[id])", "? <> all (array[id])", "'a' = all (select n from users)").forEach {
+                spliced("insert into a (id) select $it from users") shouldBe
+                    "insert into a (tenant_id, id) select $CALL, $it from users"
+            }
+        }
+
+        test("a number in returning or in a subquery's own list is left alone") {
+            listOf(
+                "order by id limit 2 returning id, 1",
+                "group by id returning (id), (2)",
+                "order by (select u.id from users u order by u.id, 1 limit 1)",
+            ).forEach {
+                spliced("insert into a (id) select id from users $it") shouldBe
+                    "insert into a (tenant_id, id) select $CALL, id from users $it"
+            }
+            refused("insert into a (id) select id from users order by id, 1 returning id")
         }
 
         test("a select that gets no tenant column keeps its column numbers") {

@@ -614,7 +614,7 @@ private const val DISTINCT_ON = 3
 private fun numbersItem(sql: String, tokens: List<Tok>, open: Int): Boolean {
     val inside = tokens[open].text == "("
     val depth = if (inside) tokens[open].depth + 1 else tokens[open].depth
-    val end = if (inside) matchingClose(tokens, open) ?: tokens.size else tokens.size
+    val end = (if (inside) matchingClose(tokens, open) else findWord(tokens, open, "returning")) ?: tokens.size
     val commas = (open + 1 until end).filter { tokens[it].text == "," && tokens[it].depth == depth }
     return (listOf(open) + commas).any { startsWithNumber(sql, tokens, it) }
 }
@@ -628,7 +628,7 @@ private fun startsWithNumber(sql: String, tokens: List<Tok>, before: Int): Boole
     }
     val next = tokens.getOrNull(before + 1)?.takeIf { it.start == start } ?: return false
     return when {
-        next.text == "(" -> numbersItem(sql, tokens, before + 1)
+        next.text == "(" -> tokens.getOrNull(before + 2)?.keyword != "select" && numbersItem(sql, tokens, before + 1)
         next.keyword in GROUPING -> startsWithNumber(sql, tokens, before + 1)
         else -> false
     }
@@ -638,9 +638,10 @@ private val GROUPING = setOf("distinct", "all", "rollup", "cube", "grouping", "s
 
 /** The last token of `select distinct on (…)`, `select distinct` or `select all` at [select], or [select] itself. */
 private fun distinctEnd(sql: String, tokens: List<Tok>, select: Int): Int {
-    val distinct = tokens.getOrNull(select + 1)
-    if (distinct.isWord("all")) return select + 1
-    if (distinct?.isWord("distinct") != true || gapEnd(sql, tokens[select].end) != distinct.start) return select
+    // Not the `all` of `select 3 = all (…)`: numbers and operators give no token.
+    val next = tokens.getOrNull(select + 1)?.takeIf { gapEnd(sql, tokens[select].end) == it.start }
+    if (next.isWord("all")) return select + 1
+    if (!next.isWord("distinct")) return select
     val on = findWord(tokens, select + 2, "on")?.takeIf { it == select + 2 }
     return on?.let { matchingClose(tokens, it + 1) } ?: (select + 1)
 }
