@@ -71,7 +71,8 @@ internal fun spliceTenant(tenant: Tenant, sql: String): Splice = spliceDeep(tena
  */
 private fun spliceDeep(tenant: Tenant, sql: String, ctes: Set<String>): Splice {
     val tokens = tokenize(sql) ?: return Splice.Broken(UNNAMED)
-    hiddenQuery(tokens)?.let { return unnamed(sql, tokens, it) }
+    val unspliced = hiddenQuery(tokens) ?: tokens.indices.firstOrNull { renamesTenant(tenant, tokens, it) }
+    if (unspliced != null) return unnamed(sql, tokens, unspliced)
     val visible = ctes + declaredCtes(tokens)
     val edits = subqueries(tokens).map { (open, close) ->
         val inner = sql.substring(tokens[open].end, tokens[close].start)
@@ -117,6 +118,18 @@ private fun hiddenQuery(tokens: List<Tok>): Int? = tokens.indices.firstOrNull { 
         "select" -> token.depth > 0 && groupStart(tokens, at)?.keyword !in STATEMENT_START
         "table" -> tokens.getOrNull(at + 1)?.word == true && tokens.getOrNull(at - 1)?.keyword != "as"
         else -> false
+    }
+}
+
+/** `join a t (tenant_id, b)` gives the tenant column's name to another column. */
+private fun renamesTenant(tenant: Tenant, tokens: List<Tok>, at: Int): Boolean {
+    if (tokens[at].keyword != "join") return false
+    val table = generateSequence(at + 2) { it + 2 }.first { tokens.getOrNull(it)?.text != "." }
+    val alias = if (tokens.getOrNull(table)?.keyword == "as") table + 1 else table
+    val named = tokens.getOrNull(alias)?.let { it.word && !isReserved(it) } == true
+    val close = if (named && tokens.getOrNull(alias + 1)?.text == "(") matchingClose(tokens, alias + 1) else null
+    return close != null && (alias + 2 until close).any {
+        tokens[it].text.removeSurrounding("\"").equals(tenant.column, ignoreCase = true)
     }
 }
 
@@ -169,6 +182,7 @@ private tailrec fun readTokens(sql: String, index: Int, depth: Int, acc: List<To
 private fun tokenAt(sql: String, index: Int, depth: Int, acc: List<Tok>): Step? {
     val char = sql[index]
     return when {
+        SLOT.matchesAt(sql, index) -> slot(sql, index, depth, acc)
         startsWord(char) -> word(sql, index, depth, acc)
         char.isWhitespace() -> Step(index + 1, depth, acc)
         char.isDigit() -> Step(numberEnd(sql, index), depth, acc)
@@ -178,14 +192,13 @@ private fun tokenAt(sql: String, index: Int, depth: Int, acc: List<Tok>): Step? 
         char == '(' -> Step(index + 1, depth + 1, acc + Tok("(", index, index + 1, depth, false))
         char == ')' -> closeParen(index, depth, acc)
         char == ',' || char == '.' -> punct(sql, index, depth, acc)
-        char == HOLE_OPEN -> slot(sql, index, depth, acc)
         else -> Step(index + 1, depth, acc)
     }
 }
 
 /** Postgres reads every character past ASCII as part of a name, a no-break space too. */
 private fun startsWord(char: Char): Boolean =
-    char.isLetter() || char == '_' || (char > LAST_ASCII && char !in HOLE_OPEN..HOLE_CLOSE)
+    char.isLetter() || char == '_' || char > LAST_ASCII
 
 private const val LAST_ASCII = '\u007F'
 
@@ -219,10 +232,8 @@ private tailrec fun blockCommentEnd(sql: String, index: Int, open: Int): Int? = 
 }
 
 private fun quoted(sql: String, index: Int, quote: Char, depth: Int, acc: List<Tok>): Step? {
-    val end = endQuote(sql, index + 1, quote) ?: return null
-    if (quote == '\'' && isEscapeString(sql, index, acc) && ESCAPED_QUOTE.containsMatchIn(sql.substring(index, end))) {
-        return null
-    }
+    val escapes = quote == '\'' && isEscapeString(sql, index, acc)
+    val end = (if (escapes) escapeStringEnd(sql, index) else endQuote(sql, index + 1, quote)) ?: return null
     val tokens = if (quote == '"') acc + Tok(sql.substring(index, end), index, end, depth, true) else acc
     return Step(end, depth, tokens)
 }
@@ -231,7 +242,24 @@ private fun quoted(sql: String, index: Int, quote: Char, depth: Int, acc: List<T
 private fun isEscapeString(sql: String, index: Int, acc: List<Tok>): Boolean =
     acc.lastOrNull()?.let { it.end == index && sql.substring(it.start, index).equals("e", true) } ?: false
 
-private val ESCAPED_QUOTE = Regex("""^'(?:[^\\]|\\[^'])*\\'""")
+/** Null for an escaped quote. A string after nothing but space and comments continues this one, escapes included. */
+private tailrec fun escapeStringEnd(sql: String, index: Int): Int? {
+    val end = endQuote(sql, index + 1, '\'') ?: return null
+    if (ESCAPED_QUOTE.containsMatchIn(sql.substring(index, end))) return null
+    val next = gapEnd(sql, end)
+    return if (sql.getOrNull(next) == '\'') escapeStringEnd(sql, next) else end
+}
+
+private val ESCAPED_QUOTE = Regex("""^'(?:[^\\]++|\\[^'])*+\\'""")
+
+/** Where the space and comments at [index] end. */
+private tailrec fun gapEnd(sql: String, index: Int): Int = when {
+    index >= sql.length -> sql.length
+    isLineComment(sql, index) -> gapEnd(sql, lineCommentEnd(sql, index))
+    isBlockComment(sql, index) -> gapEnd(sql, blockCommentEnd(sql, index + 2, 1) ?: sql.length)
+    sql[index].isWhitespace() && sql[index] <= LAST_ASCII -> gapEnd(sql, index + 1)
+    else -> index
+}
 
 private fun closeParen(index: Int, depth: Int, acc: List<Tok>): Step? {
     if (depth == 0) return null
@@ -245,19 +273,26 @@ private fun word(sql: String, index: Int, depth: Int, acc: List<Tok>): Step {
     val end = wordEnd(sql, index + 1)
     val text = sql.substring(index, end)
     val lower = text.lowercase()
-    // `within group (order by …)` is part of an aggregate, and ends no clause.
-    val name = followsDot(sql, index, acc) || (lower == "group" && acc.lastOrNull()?.keyword == "within")
+    val before = acc.lastOrNull()?.takeIf { gapEnd(sql, it.end) == index }
+    val name = when (before?.text?.lowercase()) {
+        "." -> !endsNumber(sql, acc)
+
+        // `within group (order by …)` and `is distinct from b` open no clause.
+        "within" -> lower == "group"
+
+        "distinct" -> lower == "from"
+
+        else -> false
+    }
     val keyword = if (name) "" else lower
     return Step(end, depth, acc + Tok(text, index, end, depth, true, keyword))
 }
 
-/** Whether the word at [index] is part of a dotted name. In `t.* from` and `1.from` it is not. */
-private fun followsDot(sql: String, index: Int, acc: List<Tok>): Boolean {
-    val dot = acc.lastOrNull()?.takeIf { it.text == "." } ?: return false
-    val gap = sql.substring(dot.end, index).trimStart()
-    val number = sql.getOrNull(dot.start - 1)?.let { it.isDigit() || it == '_' } == true &&
-        acc.getOrNull(acc.size - 2)?.end != dot.start
-    return !number && (gap.isEmpty() || gap.startsWith("/*") || gap.startsWith("--"))
+/** Whether the last token is the dot of a number, as in `1.from`, and joins no name. */
+private fun endsNumber(sql: String, acc: List<Tok>): Boolean {
+    val dot = acc.last()
+    val digit = sql.getOrNull(dot.start - 1)?.let { it.isDigit() || it == '_' } == true
+    return digit && acc.getOrNull(acc.size - 2)?.end != dot.start
 }
 
 /** A [tableSlot], read as one word. The character on its own is the author's, and hides nothing after it. */
@@ -273,7 +308,7 @@ private tailrec fun endQuote(sql: String, index: Int, quote: Char): Int? {
 }
 
 private tailrec fun wordEnd(sql: String, index: Int): Int = when {
-    index >= sql.length -> index
+    index >= sql.length || SLOT.matchesAt(sql, index) -> index
     sql[index].isDigit() || startsWord(sql[index]) -> wordEnd(sql, index + 1)
     else -> index
 }
@@ -350,7 +385,7 @@ private fun spliceUpdate(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
         is FromParse.Ready -> extra
     }
     if (stopsAtSet(tokens, parsed.cursor)) return Splice.Broken(UNNAMED)
-    val names = (listOf(target.name) + parsed.names).stored(tenant, ctes)
+    val names = (listOf(target.name).stored(tenant, emptySet()) + parsed.names.stored(tenant, ctes))
     if (names.isEmpty()) return Splice.Ready(sql)
     val where = findWord(tokens, set + 1, "where")
     val edits = scopedEdits(tenant, sql, names) { inner ->
@@ -384,7 +419,7 @@ private fun spliceDelete(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
         is FromParse.Ready -> extra
     }
     if (stopsAtSet(tokens, parsed.cursor)) return Splice.Broken(UNNAMED)
-    val names = (listOf(target.name) + parsed.names).stored(tenant, ctes)
+    val names = (listOf(target.name).stored(tenant, emptySet()) + parsed.names.stored(tenant, ctes))
     if (names.isEmpty()) return Splice.Ready(sql)
     val edits = scopedEdits(tenant, sql, names) { inner -> predicateEdit(tenant, sql, tokens, parsed.cursor, inner) }
     return Splice.Ready(apply(sql, edits))
@@ -397,8 +432,8 @@ private fun spliceInsert(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
     val open = tokens.getOrNull(target.cursor)
     if (open == null || open.text != "(" || open.depth != 0) return Splice.Broken(UNNAMED)
     val close = matchingClose(tokens, target.cursor) ?: return Splice.Broken(UNNAMED)
+    val values = insertValues(tokens, close + 1)
     if (!tenant.scopes(target.name.table)) return spliceUntenantedInsert(tenant, sql, tokens, ctes, close + 1)
-    val values = findWord(tokens, close + 1, "values")
     if (values != null) return spliceValues(tenant, sql, tokens, open.end, tokens[close].start, values)
     val select = insertQuery(tokens, close + 1) ?: return Splice.Broken(UNNAMED)
     return spliceInsertSelect(tenant, sql, tokens, ctes, open.end, tokens[close].start, select)
@@ -454,7 +489,7 @@ private fun spliceUntenantedInsert(
     ctes: Set<String>,
     afterColumns: Int,
 ): Splice {
-    if (findWord(tokens, afterColumns, "values") != null) return Splice.Ready(sql)
+    if (insertValues(tokens, afterColumns) != null) return Splice.Ready(sql)
     val select = insertQuery(tokens, afterColumns) ?: return Splice.Broken(UNNAMED)
     val start = tokens[select].start
     val conflict = onConflictAt(tokens, select)?.let { tokens[it].start } ?: sql.length
@@ -464,6 +499,12 @@ private fun spliceUntenantedInsert(
         is Splice.Broken -> spliced
         is Splice.Ready -> Splice.Ready(sql.substring(0, start) + spliced.sql + sql.substring(end))
     }
+}
+
+/** An insert's own `values`: not one in a later arm of its `select`, nor one after a `with`, which nothing splices. */
+private fun insertValues(tokens: List<Tok>, from: Int): Int? {
+    val query = listOfNotNull(findWord(tokens, from, "select"), findWord(tokens, from, "with")).minOrNull()
+    return findWord(tokens, from, "values")?.takeIf { query == null || it < query }
 }
 
 /** Where the query an insert reads starts: its `select`, or the `with` before it. */
@@ -644,8 +685,12 @@ private fun predicate(tenant: Tenant, names: List<Named>): String =
 
 private fun List<Named>.stored(tenant: Tenant, ctes: Set<String>): List<Named> = filter { name ->
     !name.function && tenant.scopes(name.table) &&
-        ctes.none { it.equals(name.table, ignoreCase = true) }
+        ctes.none { folded(it) == folded(name.table) }
 }
+
+/** Postgres folds an unquoted name, and only its ASCII letters. */
+private fun folded(name: String): String =
+    if (name.startsWith("\"")) name else name.map { if (it in 'A'..'Z') it.lowercaseChar() else it }.joinToString("")
 
 private fun stopsAtSet(tokens: List<Tok>, cursor: Int): Boolean {
     val token = tokens.getOrNull(cursor) ?: return false
@@ -731,8 +776,6 @@ private fun joinedItem(tokens: List<Tok>, cursor: Int): Pair<Named, Int>? {
     val kind = (cursor until afterJoin).map { tokens[it].keyword }
     if ("right" in kind || "full" in kind) return null
     val item = parseItem(tokens, afterJoin) as? Item.Ready ?: return null
-    // `join a t (tenant_id, b)` gives the tenant column's name to another column.
-    if (tokens.getOrNull(item.cursor)?.symbol("(") == true) return null
     val after = skipOn(tokens, item.cursor) ?: return null
     val named = if ("left" in kind) leftJoined(tokens, item, after) else item.name
     return named?.let { it to after }
@@ -797,6 +840,8 @@ private fun tableItem(tokens: List<Tok>, start: Int, token: Tok, columnList: Boo
     val dotted = readDotted(tokens, token.text, start + 1)
     val next = tokens.getOrNull(dotted.cursor)
     if (next != null && next.text == "(" && next.depth == 0) {
+        // `only (a)` is a table, not a function.
+        if (token.keyword == "only") return Item.Broken
         if (!columnList) return functionItem(tokens, dotted)
         return Item.Ready(Named(dotted.text, dotted.text), dotted.cursor)
     }

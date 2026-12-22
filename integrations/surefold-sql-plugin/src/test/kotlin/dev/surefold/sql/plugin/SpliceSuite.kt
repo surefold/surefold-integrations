@@ -348,11 +348,13 @@ object SpliceSuite : Suite() {
         test("an alias runs on through characters past ASCII") {
             spliced("delete from a t\u20AC using b t where t.id = 1") shouldBe
                 "delete from a t\u20AC using b t where ${t("t\u20AC")} and ${t("t")} and t.id = 1"
+            spliced("delete from a t\uE001 using b t where t.id = 1") shouldBe
+                "delete from a t\uE001 using b t where ${t("t\uE001")} and ${t("t")} and t.id = 1"
             spliced("select id from a \u20AC") shouldBe "select id from a \u20AC where ${t("\u20AC")}"
         }
 
         test("a keyword after a star or a number with a dot is still a keyword") {
-            listOf("t.*", "1.", "1_000.", "t.a1, 2.").forEach { item ->
+            listOf("t.*", "t./* c */*", "1.", "1_000.", "t.a1, 2.").forEach { item ->
                 spliced("select $item from a t") shouldBe "select $item from a t where ${t("t")}"
             }
             spliced("select 1.from a") shouldBe "select 1.from a where ${t("a")}"
@@ -368,6 +370,45 @@ object SpliceSuite : Suite() {
                 "select id from a where ${t("a")} and ( type'\\' = b or b = '\\')"
         }
 
+        test("a string continued from an escape string reads escapes too") {
+            refused("delete from a where b = E'a'\n'\\'' or b <> E'b'\n'\\''")
+            refused("delete from a where b = E'a' -- c\n'\\'' or b <> E'b' /* c */\n'\\''")
+            spliced("select id from a where b = 'a'\n'\\' or b = '\\'") shouldBe
+                "select id from a where ${t("a")} and ( b = 'a'\n'\\' or b = '\\')"
+        }
+
+        test("the from of is distinct from is no clause") {
+            spliced("select b is distinct from lower(b) as c from a") shouldBe
+                "select b is distinct from lower(b) as c from a where ${t("a")}"
+            spliced("select b is distinct from (select 3) from a") shouldBe
+                "select b is distinct from (select 3) from a where ${t("a")}"
+            spliced("update a set f = a.b is distinct from lower(a.b) from c where c.id = a.id") shouldBe
+                "update a set f = a.b is distinct from lower(a.b) from c where ${t("a")} and ${t("c")} and c.id = a.id"
+            spliced("select distinct 3 from a") shouldBe "select distinct 3 from a where ${t("a")}"
+        }
+
+        test("a table in parentheses after only is refused") {
+            refused("select id from only (a)")
+            refused("select b.id from b left join only (a) on true")
+            refused("delete from only (a)")
+        }
+
+        test("an update or delete target is a table, never the CTE of the same name") {
+            spliced("with a as (select 1 as id) delete from a") shouldBe
+                "with a as (select 1 as id) delete from a where ${t("a")}"
+            spliced("with a as (select 1 as id) update a set n = 1") shouldBe
+                "with a as (select 1 as id) update a set n = 1 where ${t("a")}"
+        }
+
+        test("a CTE and a table match as Postgres folds their names") {
+            spliced("with \"A\" as (select 1 as id) select id from \"a\"") shouldBe
+                "with \"A\" as (select 1 as id) select id from \"a\" where ${t("\"a\"")}"
+            spliced("with \u00C9 as (select 1 as id) select id from \u00E9") shouldBe
+                "with \u00C9 as (select 1 as id) select id from \u00E9 where ${t("\u00E9")}"
+            spliced("with A as (select 1 as id) select id from a") shouldBe
+                "with A as (select 1 as id) select id from a"
+        }
+
         test("comments end where Postgres ends them") {
             spliced("delete from a /* x /* y */ where id = 1 */") shouldBe
                 "delete from a /* x /* y */ where id = 1 */ where ${t("a")}"
@@ -379,6 +420,9 @@ object SpliceSuite : Suite() {
         test("a column list on a joined table's alias, which can rename the tenant column, is refused") {
             refused("select t.b from p join a t (tenant_id, b) on true")
             refused("select t.b from p join a as t (tenant_id, b) on true")
+            refused("select t.b from p join public.a t (\"tenant_id\", b) on true")
+            spliced("select t.b from p join a t (b) on true") shouldBe
+                "select t.b from p join a t (b) on true where ${t("p")} and ${t("t")}"
         }
 
         test("a schema-qualified table is never the CTE of the same name") {
@@ -400,6 +444,10 @@ object SpliceSuite : Suite() {
             val body = "with x as (select id from a"
             spliced("insert into users (id) $body) select id from x", LISTED) shouldBe
                 "insert into users (id) $body where ${t("a")}) select id from x"
+            refused("insert into users (id) $body) values ((select max(id) from x))")
+            refused("insert into b (id) $body) values ((select max(id) from x))")
+            (spliceTenant(LISTED, "insert into users (id) select id from a union values (1)") is Splice.Broken) shouldBe
+                true
             spliced("insert into b (id) $body) select id from x on conflict do nothing") shouldBe
                 "insert into b (tenant_id, id) $body where ${t("a")}) select $CALL, id from x on conflict do nothing"
         }
