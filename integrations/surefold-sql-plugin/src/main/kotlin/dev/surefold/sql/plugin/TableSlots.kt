@@ -85,7 +85,7 @@ internal fun tableProblem(marked: String, count: Int, unscoped: Boolean): String
 private fun misread(marked: String): String? {
     val tokens = tokenize(marked).orEmpty()
     return misreadText(marked) ?: when {
-        tokens.spans() != tokenize(marked.map(::asPostgresReads).joinToString("")).orEmpty().spans() ->
+        tokens.spans() != tokenize(asPostgresReads(marked)).orEmpty().spans() ->
             "a character past ASCII, other than a letter, in an unquoted name"
 
         tokens.indices.any { tokens[it].text.lowercase() in KEYWORDS && followsDot(marked, tokens, it) } ->
@@ -108,16 +108,22 @@ private val LEXEME = Regex("""'(?:[^']++|'')*+'|"[^"]*"|--[^\n]*|/\*[\s\S]*?\*/"
 
 private val ESCAPE_PREFIX = Regex("(?i)(?<![a-z0-9_])e$")
 
-private fun misreadText(marked: String): String? = LEXEME.findAll(marked).firstNotNullOfOrNull { found ->
-    val text = found.value
-    val escapes = text.startsWith("'") && '\\' in text &&
-        ESCAPE_PREFIX.containsMatchIn(marked.substring(0, found.range.first).takeLast(2))
-    when {
-        escapes -> "a backslash in an E'...' string"
-        text.startsWith("/*") && text.indexOf("/*", 2) > 0 -> "a comment inside a comment"
-        text.startsWith("--") && '\r' in text.dropLast(1) -> "a carriage return in a comment"
-        else -> null
-    }
+private fun misreadText(marked: String): String? {
+    val found = LEXEME.findAll(marked).toList()
+    val strings = found.filter { it.value.startsWith("'") }
+    // A string on the next line continues the one before it, and reads escapes if that one does.
+    val escapes = strings.any { '\\' in it.value } && strings.any { escapePrefixed(marked, it) }
+    if (escapes) return "a backslash beside an E'...' string"
+    return found.firstNotNullOfOrNull { misreadComment(it.value) }
+}
+
+private fun escapePrefixed(marked: String, string: MatchResult): Boolean =
+    ESCAPE_PREFIX.containsMatchIn(marked.substring(0, string.range.first).takeLast(2))
+
+private fun misreadComment(text: String): String? = when {
+    text.startsWith("/*") && text.indexOf("/*", 2) > 0 -> "a comment inside a comment"
+    text.startsWith("--") && '\r' in text.dropLast(1) -> "a carriage return in a comment"
+    else -> null
 }
 
 private fun List<Tok>.spans(): List<Pair<Int, Int>> = map { it.start to it.end }
@@ -129,7 +135,10 @@ private fun followsDot(marked: String, tokens: List<Tok>, at: Int): Boolean {
 }
 
 /** Every character past ASCII is part of a name to Postgres, as a letter is to [tokenize]. */
-private fun asPostgresReads(char: Char): Char = if (char > '\u007F' && char !in HOLE_OPEN..HOLE_CLOSE) 'x' else char
+private fun asPostgresReads(marked: String): String {
+    val slots = SLOT.findAll(marked).flatMap { listOf(it.range.first, it.range.last) }.toSet()
+    return marked.mapIndexed { at, char -> if (char > '\u007F' && at !in slots) 'x' else char }.joinToString("")
+}
 
 /** `join orders t (tenant_id, …)`, where the tenant column's name is given to another column. */
 private fun renamesColumns(tokens: List<Tok>, at: Int): Boolean {

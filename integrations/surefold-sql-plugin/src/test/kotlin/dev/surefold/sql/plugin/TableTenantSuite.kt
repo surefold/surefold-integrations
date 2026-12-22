@@ -97,7 +97,7 @@ private const val KEYWORD = "a keyword as a name"
 
 private const val CHARACTER = "a character past ASCII, other than a letter, in an unquoted name"
 
-private const val ESCAPE = "a backslash in an E'...' string"
+private const val ESCAPE = "a backslash beside an E'...' string"
 
 private const val COLUMNS = "a column list on a joined table's alias"
 
@@ -107,11 +107,13 @@ private val MISREAD = listOf(
     "select t.id from \$table t where t . limit = 1 or t.id = \$id" to KEYWORD,
     "delete from \$table where \u20AClimit = 1 or id = \$id" to CHARACTER,
     "delete from \$table where limit\u20AC = 1 or id = \$id" to CHARACTER,
+    "delete from \$table t\uE001 using people t where t.id = 1" to CHARACTER,
     "delete from \$table t\u20AC using people t where t.id = 1" to CHARACTER,
     "delete from \$table e\u0301 using people e where e.id = 1" to CHARACTER,
     "delete from \$table \u20AC using people where people.id = 1" to CHARACTER,
     "select id from \$table where rank(1) within group (order by id) > 1 or id = \$id" to "within group",
     "update \$table set name = \$id where nick = E'\\\\'' or nick <> e'\\\\''" to ESCAPE,
+    "delete from \$table where nick = E'a'\\n'\\\\'' or nick <> E'b'\\n'\\\\''" to ESCAPE,
     "delete from \$table /* was: /* soft */ where id = 1 */" to "a comment inside a comment",
     "select t.id2 from people p join \$table t (tenant_id, id2) on true" to COLUMNS,
     "select p.id from \$table p join public.people as t (tenant_id, id2) on true" to COLUMNS,
