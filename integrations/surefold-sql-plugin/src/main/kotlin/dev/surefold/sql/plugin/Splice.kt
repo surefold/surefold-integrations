@@ -233,7 +233,7 @@ private tailrec fun blockCommentEnd(sql: String, index: Int, open: Int): Int? = 
 
 private fun quoted(sql: String, index: Int, quote: Char, depth: Int, acc: List<Tok>): Step? {
     val escapes = quote == '\'' && isEscapeString(sql, index, acc)
-    val end = (if (escapes) escapeStringEnd(sql, index) else endQuote(sql, index + 1, quote)) ?: return null
+    val end = (if (escapes) escapeStringEnd(sql, index + 1) else endQuote(sql, index + 1, quote)) ?: return null
     val tokens = if (quote == '"') acc + Tok(sql.substring(index, end), index, end, depth, true) else acc
     return Step(end, depth, tokens)
 }
@@ -242,15 +242,14 @@ private fun quoted(sql: String, index: Int, quote: Char, depth: Int, acc: List<T
 private fun isEscapeString(sql: String, index: Int, acc: List<Tok>): Boolean =
     acc.lastOrNull()?.let { it.end == index && sql.substring(it.start, index).equals("e", true) } ?: false
 
-/** Null for an escaped quote. A string after nothing but space and comments continues this one, escapes included. */
+/** A string after nothing but space and comments continues the one before it, escapes included. */
 private tailrec fun escapeStringEnd(sql: String, index: Int): Int? {
-    val end = endQuote(sql, index + 1, '\'') ?: return null
-    if (ESCAPED_QUOTE.containsMatchIn(sql.substring(index, end))) return null
-    val next = gapEnd(sql, end)
-    return if (sql.getOrNull(next) == '\'') escapeStringEnd(sql, next) else end
+    if (index >= sql.length) return null
+    if (sql[index] == '\\' || sql.startsWith("''", index)) return escapeStringEnd(sql, index + 2)
+    if (sql[index] != '\'') return escapeStringEnd(sql, index + 1)
+    val next = gapEnd(sql, index + 1)
+    return if (sql.getOrNull(next) == '\'') escapeStringEnd(sql, next + 1) else index + 1
 }
-
-private val ESCAPED_QUOTE = Regex("""^'(?:[^\\]++|\\[^'])*+\\'""")
 
 /** Where the space and comments at [index] end. */
 private tailrec fun gapEnd(sql: String, index: Int): Int = when {

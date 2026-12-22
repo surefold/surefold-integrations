@@ -245,7 +245,28 @@ object SpliceSuite : Suite() {
             refused("delete from (select id from a) r")
             refused("update (select id from a) r set n = 1")
             refused("delete from unnest(?) as x")
-            refused("select E'it\\'s' as t from a")
+        }
+
+        test("an escape string ends at its own quote, so nothing after a backslash quote is hidden") {
+            listOf(
+                """E'\' -- '""", """e'\' /* '""", """E'it\'s'""", """E'\\'""", """E'\\\' -- '""", """E'it''s \' -- '""",
+                "E'x'\n  '\\' -- '",
+            ).forEach { text ->
+                spliced("select $text as t from a") shouldBe "select $text as t from a where ${t("a")}"
+                spliced("insert into a (n) select $text from b") shouldBe
+                    "insert into a (tenant_id, n) select $CALL, $text from b where ${t("b")}"
+                spliced("delete from a where n = $text and id in (select id from b)") shouldBe
+                    "delete from a where ${t("a")} and n = $text and id in (select id from b where ${t("b")})"
+            }
+            spliced("""delete from a where n = E'\' /* ' or m = ?""") shouldBe
+                """delete from a where ${t("a")} and ( n = E'\' /* ' or m = ?)"""
+            refused("""select E'it\' as t from a""")
+        }
+
+        test("a backslash in a plain string, or after a name ending in e, escapes nothing") {
+            spliced("""select '\' as t from a""") shouldBe """select '\' as t from a where ${t("a")}"""
+            spliced("""select date'\' as t from a""") shouldBe """select date'\' as t from a where ${t("a")}"""
+            spliced("""select "e\" as t from a""") shouldBe """select "e\" as t from a where ${t("a")}"""
         }
 
         test("the values tuple a batch repeats is found once, and anything else is left to a JDBC batch") {
@@ -361,20 +382,13 @@ object SpliceSuite : Suite() {
             spliced("select 1_000.from a") shouldBe "select 1_000.from a where ${t("a")}"
         }
 
-        test("an escaped quote is refused, and other escapes are read as before") {
-            refused("update a set n = 1 where b = E'\\'' or b <> E'\\''")
-            refused("select e'\\'' as q, id from a where b = e'\\''")
-            spliced("select id from a where b = E'\\\\' or b = E'\\n'") shouldBe
-                "select id from a where ${t("a")} and ( b = E'\\\\' or b = E'\\n')"
-            spliced("select id from a where type'\\' = b or b = '\\'") shouldBe
-                "select id from a where ${t("a")} and ( type'\\' = b or b = '\\')"
-        }
-
-        test("a string continued from an escape string reads escapes too") {
-            refused("delete from a where b = E'a'\n'\\'' or b <> E'b'\n'\\''")
-            refused("delete from a where b = E'a' -- c\n'\\'' or b <> E'b' /* c */\n'\\''")
-            spliced("select id from a where b = 'a'\n'\\' or b = '\\'") shouldBe
-                "select id from a where ${t("a")} and ( b = 'a'\n'\\' or b = '\\')"
+        test("an or after an escape string, or one continued on a later line, is still parenthesised") {
+            listOf("E'\\''", "e'\\''", "E'a'\n'\\''", "E'a' -- c\n'\\''", "E'\\\\'", "'a'\n'\\'").forEach { text ->
+                spliced("delete from a where b = $text or b <> $text") shouldBe
+                    "delete from a where ${t("a")} and ( b = $text or b <> $text" +
+                    if ("--" in text) "\n)" else ")"
+            }
+            refused("select id from a where b = E'a'\n'\\'")
         }
 
         test("the from of is distinct from is no clause") {
