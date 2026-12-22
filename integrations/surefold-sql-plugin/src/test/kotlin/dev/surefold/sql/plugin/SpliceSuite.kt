@@ -153,6 +153,52 @@ object SpliceSuite : Suite() {
                 "select count(*) filter (where n > 1) from a where ${t("a")}"
         }
 
+        test("a statement with no where that ends in a line comment is scoped on a line of its own") {
+            spliced("select id from a -- all") shouldBe "select id from a -- all\nwhere ${t("a")}"
+            spliced("select id from a --") shouldBe "select id from a --\nwhere ${t("a")}"
+            spliced("select id from a -- all ") shouldBe "select id from a -- all \nwhere ${t("a")}"
+            spliced("select id from a -- it's (all") shouldBe "select id from a -- it's (all\nwhere ${t("a")}"
+            spliced("select id from a join b on b.id = a.id -- all") shouldBe
+                "select id from a join b on b.id = a.id -- all\nwhere ${t("a")} and ${t("b")}"
+            spliced("delete from a -- all") shouldBe "delete from a -- all\nwhere ${t("a")}"
+            spliced("delete from a using b -- all") shouldBe
+                "delete from a using b -- all\nwhere ${t("a")} and ${t("b")}"
+            spliced("update a set n = 1 -- all") shouldBe "update a set n = 1 -- all\nwhere ${t("a")}"
+            spliced("update a set n = b.n from b -- all") shouldBe
+                "update a set n = b.n from b -- all\nwhere ${t("a")} and ${t("b")}"
+        }
+
+        test("a union arm, CTE, subquery or insert's select that ends in a line comment is scoped outside it") {
+            spliced("select id from a -- one\nunion select id from b -- two") shouldBe
+                "select id from a -- one\nwhere ${t("a")} union select id from b -- two\nwhere ${t("b")}"
+            spliced("with x as (select id from a -- one\n) select b.id from b join x on x.id = b.id -- two") shouldBe
+                "with x as (select id from a -- one\nwhere ${t("a")}) " +
+                "select b.id from b join x on x.id = b.id -- two\nwhere ${t("b")}"
+            spliced("with x as (select id from a) delete from b -- all") shouldBe
+                "with x as (select id from a where ${t("a")}) delete from b -- all\nwhere ${t("b")}"
+            spliced("select id from a where id in (select id from b -- all\n)") shouldBe
+                "select id from a where ${t("a")} and id in (select id from b -- all\nwhere ${t("b")})"
+            spliced("select id from (select id from b -- one\n) r join a on a.id = r.id -- two") shouldBe
+                "select id from (select id from b -- one\nwhere ${t("b")}) r join a on a.id = r.id -- two\n" +
+                "where ${t("a")}"
+            spliced("insert into a (id) select id from b -- all") shouldBe
+                "insert into a (tenant_id, id) select $CALL, id from b -- all\nwhere ${t("b")}"
+            spliced("insert into users (id) select user_id from sheets -- all", LISTED) shouldBe
+                "insert into users (id) select user_id from sheets -- all\nwhere ${t("sheets")}"
+            spliced("insert into users (id) select user_id from sheets -- all\non conflict do nothing", LISTED) shouldBe
+                "insert into users (id) select user_id from sheets -- all\nwhere ${t("sheets")}\n" +
+                "on conflict do nothing"
+        }
+
+        test("dashes in a string, a block comment or a comment that has ended start no new line") {
+            spliced("select '--' as t from a") shouldBe "select '--' as t from a where ${t("a")}"
+            spliced("select id from a /* -- all */") shouldBe "select id from a /* -- all */ where ${t("a")}"
+            spliced("select id -- the key\nfrom a") shouldBe "select id -- the key\nfrom a where ${t("a")}"
+            spliced("select id from a -- all\n") shouldBe "select id from a -- all\nwhere ${t("a")}"
+            spliced("update a set n = '--'") shouldBe "update a set n = '--' where ${t("a")}"
+            spliced("delete from a -- all\nreturning id") shouldBe "delete from a -- all\nwhere ${t("a")} returning id"
+        }
+
         test("a lateral subquery is scoped inside, and its join's on is left as written") {
             val lateral = "select h.id, live.starts from holds h join lateral (select min(rb.booked_from) as starts " +
                 "from resource_bookings rb where rb.hold_id = h.id) live on true where h.id = ?"
