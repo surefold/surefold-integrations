@@ -10,7 +10,7 @@ internal val SLOT = Regex("$HOLE_OPEN\\d+$HOLE_CLOSE")
 
 private val TABLE_WORD = setOf("from", "join", "into", "update")
 
-private val STATEMENT_START = setOf("select", "insert", "update", "delete", "with")
+internal val STATEMENT_START = setOf("select", "insert", "update", "delete", "with")
 
 /** A table hole while the plugin works on the text: a word no statement can hold, so it is never the author's. */
 internal fun tableSlot(number: Int): String = "$HOLE_OPEN$number$HOLE_CLOSE"

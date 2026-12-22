@@ -321,6 +321,89 @@ object SpliceSuite : Suite() {
             spliced("select id from users") shouldBe "select id from users where ${t("users")}"
         }
 
+        test("a predicate added at the end of the text goes on a line of its own after a trailing line comment") {
+            spliced("select id from a -- c") shouldBe "select id from a -- c\nwhere ${t("a")}"
+            spliced("delete from a -- c") shouldBe "delete from a -- c\nwhere ${t("a")}"
+            spliced("update a set n = 1 -- c") shouldBe "update a set n = 1 -- c\nwhere ${t("a")}"
+            spliced("select id from a union select id from b -- c") shouldBe
+                "select id from a where ${t("a")} union select id from b -- c\nwhere ${t("b")}"
+            spliced("insert into users (id) select id from a -- c\n on conflict do nothing", LISTED) shouldBe
+                "insert into users (id) select id from a -- c\nwhere ${t("a")}\n on conflict do nothing"
+            spliced("update a set n = '-- c'") shouldBe "update a set n = '-- c' where ${t("a")}"
+        }
+
+        test("a keyword used as a name ends no clause, so a later or is still parenthesised") {
+            listOf("t.offset", "t . limit", "t./* c */for", "(t).group", "\u20AClimit", "limit\u20AC", "\u00A0offset")
+                .forEach { name ->
+                    spliced("delete from a t where $name = 1 or t.id = ?") shouldBe
+                        "delete from a t where ${t("t")} and ( $name = 1 or t.id = ?)"
+                }
+        }
+
+        test("within group ends no clause") {
+            spliced("select id from a where rank(1) within group (order by id) > 1 or id = ?") shouldBe
+                "select id from a where ${t("a")} and ( rank(1) within group (order by id) > 1 or id = ?)"
+        }
+
+        test("an alias runs on through characters past ASCII") {
+            spliced("delete from a t\u20AC using b t where t.id = 1") shouldBe
+                "delete from a t\u20AC using b t where ${t("t\u20AC")} and ${t("t")} and t.id = 1"
+            spliced("select id from a \u20AC") shouldBe "select id from a \u20AC where ${t("\u20AC")}"
+        }
+
+        test("a keyword after a star or a number with a dot is still a keyword") {
+            listOf("t.*", "1.", "1_000.", "t.a1, 2.").forEach { item ->
+                spliced("select $item from a t") shouldBe "select $item from a t where ${t("t")}"
+            }
+            spliced("select 1.from a") shouldBe "select 1.from a where ${t("a")}"
+            spliced("select 1_000.from a") shouldBe "select 1_000.from a where ${t("a")}"
+        }
+
+        test("an escaped quote is refused, and other escapes are read as before") {
+            refused("update a set n = 1 where b = E'\\'' or b <> E'\\''")
+            refused("select e'\\'' as q, id from a where b = e'\\''")
+            spliced("select id from a where b = E'\\\\' or b = E'\\n'") shouldBe
+                "select id from a where ${t("a")} and ( b = E'\\\\' or b = E'\\n')"
+            spliced("select id from a where type'\\' = b or b = '\\'") shouldBe
+                "select id from a where ${t("a")} and ( type'\\' = b or b = '\\')"
+        }
+
+        test("comments end where Postgres ends them") {
+            spliced("delete from a /* x /* y */ where id = 1 */") shouldBe
+                "delete from a /* x /* y */ where id = 1 */ where ${t("a")}"
+            refused("delete from a /* x /* y */ where id = 1")
+            spliced("select id from a where id = 1 -- c\r or true\n") shouldBe
+                "select id from a where ${t("a")} and ( id = 1 -- c\r or true\n\n)"
+        }
+
+        test("a column list on a joined table's alias, which can rename the tenant column, is refused") {
+            refused("select t.b from p join a t (tenant_id, b) on true")
+            refused("select t.b from p join a as t (tenant_id, b) on true")
+        }
+
+        test("a schema-qualified table is never the CTE of the same name") {
+            spliced("with a as (select 1 as id) select id from public.a") shouldBe
+                "with a as (select 1 as id) select id from public.a where ${t("public.a")}"
+        }
+
+        test("a query inside parentheses that nothing splices is refused") {
+            refused("select 3 in ((select id from a) union select id from b)")
+            refused("select 3 in ((select id from a) union table b)")
+            refused("select 3 in (table b)")
+            refused("select id from a where id in (values (1) union select id from b)")
+            spliced("select 3 in ((select id from a) union (select id from b))") shouldBe
+                "select 3 in ((select id from a where ${t("a")}) union (select id from b where ${t("b")}))"
+            spliced("select id as table from a") shouldBe "select id as table from a where ${t("a")}"
+        }
+
+        test("an insert's leading with is spliced too") {
+            val body = "with x as (select id from a"
+            spliced("insert into users (id) $body) select id from x", LISTED) shouldBe
+                "insert into users (id) $body where ${t("a")}) select id from x"
+            spliced("insert into b (id) $body) select id from x on conflict do nothing") shouldBe
+                "insert into b (tenant_id, id) $body where ${t("a")}) select $CALL, id from x on conflict do nothing"
+        }
+
         test("union arms are each scoped and keep the space before the set word") {
             spliced("select id from a where x = ? union select id from b") shouldBe
                 "select id from a where ${t("a")} and x = ? union select id from b where ${t("b")}"
