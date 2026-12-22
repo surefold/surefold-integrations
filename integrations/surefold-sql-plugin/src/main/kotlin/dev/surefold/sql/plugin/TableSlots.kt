@@ -6,7 +6,7 @@ private const val TABLE_SLOT = "{table}"
 private const val MISPLACED =
     "a SqlTable hole goes only where a table is named: after from, join, into or update, or in null::"
 
-private val SLOT = Regex("$HOLE_OPEN\\d+$HOLE_CLOSE")
+internal val SLOT = Regex("$HOLE_OPEN\\d+$HOLE_CLOSE")
 
 private val TABLE_WORD = setOf("from", "join", "into", "update")
 
@@ -47,14 +47,23 @@ private fun namesTable(sql: String, tokens: List<Tok>, at: Int): Boolean {
     val gap = sql.substring(before.end, tokens[at].start)
     val word = before.text.lowercase()
     val placed = if (gap.isBlank()) word in TABLE_WORD else word == "null" && gap.trim() == "::"
-    return placed && (word != "from" || opensFromList(tokens, at - 1)) && standsAlone(sql, tokens, at, word == "into")
+    return placed && isKeyword(tokens, at - 1, word) && standsAlone(sql, tokens, at, word == "into")
 }
 
-/** `extract(year from …)` and `is distinct from …` are followed by a value, not a table. */
-private fun opensFromList(tokens: List<Tok>, from: Int): Boolean {
-    val group = (from downTo 0).firstOrNull { tokens[it].text == "(" && tokens[it].depth < tokens[from].depth }
-    val first = tokens[if (group == null) 0 else group + 1]
-    return first.text.lowercase() in STATEMENT_START && !tokens[from - 1].text.equals("distinct", ignoreCase = true)
+/**
+ * Whether [word] at [at] opens a table position: `p.into` is a column, `extract(year from …)` and
+ * `is distinct from …` take a value, and an `update` that starts no statement is a column or a row lock.
+ */
+private fun isKeyword(tokens: List<Tok>, at: Int, word: String): Boolean {
+    val group = (at downTo 0).firstOrNull { tokens[it].text == "(" && tokens[it].depth < tokens[at].depth }
+    val start = if (group == null) 0 else group + 1
+    val first = tokens[start].text.lowercase()
+    val before = tokens.getOrNull(at - 1)?.text?.lowercase()
+    return when (word) {
+        "from" -> first in STATEMENT_START && before != "distinct" && before != "."
+        "update" -> at == start || (first == "with" && before == ")")
+        else -> before != "."
+    }
 }
 
 /** Text joined to the slot would name something else: another table, a schema's table or a function. */

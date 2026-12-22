@@ -13,8 +13,16 @@ value class SqlTable private constructor(
     /** The name as Postgres reads it, each part in double quotes: `"public"."bookings"`. */
     internal val quoted: String,
 ) {
+    /** [quoted], refused if reflection made this value past [of], as [inlineCodec] can: its text goes into SQL. */
+    internal fun checked(): String {
+        check(QUOTED.matches(quoted)) { "a table name that SqlTable.of did not check" }
+        return quoted
+    }
+
     companion object {
         private val PART = Regex("[A-Za-z0-9_]+")
+
+        private val QUOTED = Regex(""""[a-z0-9_]+"(\."[a-z0-9_]+")?""")
 
         /**
          * A plain or schema-qualified name. Refuses an empty name or part, more than one dot, and any character

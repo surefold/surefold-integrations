@@ -2,6 +2,7 @@ package dev.surefold.sql
 
 import dev.surefold.assert.shouldBeLeft
 import dev.surefold.assert.shouldBeRight
+import dev.surefold.fail.Either
 import dev.surefold.junit.Suite
 import dev.surefold.junit.shouldBe
 import dev.surefold.stream.run
@@ -21,6 +22,12 @@ object TableSql {
 
     fun addReturning(table: SqlTable, name: String): Query<NamedRow> =
         sql("insert into $table (name) values ($name) returning name", Scope.Unscoped).returning<NamedRow>()
+
+    fun upsert(table: SqlTable, name: String, other: SqlTable): Frag = sql(
+        "insert into $table (name) values ($name) on conflict (name) " +
+            "do update set name = (select max(name) from $other)",
+        Scope.Unscoped,
+    )
 
     fun rename(table: SqlTable, name: String): Frag = sql("update $table set name = $name", Scope.Unscoped)
 
@@ -77,6 +84,21 @@ object SqlTableHoleSuite : Suite() {
                 listOf("$insert returning name")
             sent { TableSql.rename(PLANS, "").batch(it, rows).shouldBeRight() } shouldBe
                 listOf("update \"public\".\"plans\" set name = ?")
+            sent { TableSql.upsert(BOOKINGS, "", PLANS).batch(it, rows).shouldBeRight() } shouldBe listOf(
+                "insert into \"bookings\" (name) values (?), (?) on conflict (name) do update set name = " +
+                    "(select max(name) from \"public\".\"plans\")",
+            )
+        }
+
+        test("a table made without of is refused before its text reaches a statement") {
+            val memory = RecordingJdbc.Memory()
+            memory.row("people; drop table people --")
+            memory.column("name")
+            val rows = RecordingJdbc.connection(memory).prepareStatement("select name").executeQuery()
+            rows.next()
+            val forged = inlineCodec(Codecs.string, SqlTable::class.java).read(rows, 1).shouldBeRight() as SqlTable
+            val refused = Either.catch { TableSql.rename(forged, "Ada") }.shouldBeLeft()
+            (refused as IllegalStateException).message shouldBe "a table name that SqlTable.of did not check"
         }
     }
 

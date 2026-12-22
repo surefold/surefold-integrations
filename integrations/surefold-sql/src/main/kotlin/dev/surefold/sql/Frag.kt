@@ -39,7 +39,7 @@ class Frag internal constructor(
     val slots: Int = binds.sumOf { it.placeholders }
 
     private val tables: List<Pair<Int, String>> =
-        binds.mapNotNull { bind -> bind.table?.let { table -> bind.at?.let { it to table.quoted } } }
+        binds.mapNotNull { bind -> bind.table?.let { table -> bind.at?.let { it to table.checked() } } }
 
     /** What the database is sent: [sql] with each table's name over its slot, last first so the offsets hold. */
     internal val text: String = tables.sortedByDescending { it.first }.fold(sql) { text, (at, name) ->

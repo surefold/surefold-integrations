@@ -187,10 +187,9 @@ private fun word(sql: String, index: Int, depth: Int, acc: List<Tok>): Step {
     return Step(end, depth, acc + Tok(sql.substring(index, end), index, end, depth, true))
 }
 
-/** A [tableSlot], read as one word. */
+/** A [tableSlot], read as one word. The character on its own is the author's, and hides nothing after it. */
 private fun slot(sql: String, index: Int, depth: Int, acc: List<Tok>): Step {
-    val end = sql.indexOf(HOLE_CLOSE, index) + 1
-    if (end == 0) return Step(index + 1, depth, acc)
+    val end = SLOT.matchAt(sql, index)?.range?.last?.plus(1) ?: return Step(index + 1, depth, acc)
     return Step(end, depth, acc + Tok(sql.substring(index, end), index, end, depth, true))
 }
 
