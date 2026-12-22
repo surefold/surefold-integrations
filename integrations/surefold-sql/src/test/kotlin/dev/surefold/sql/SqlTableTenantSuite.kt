@@ -68,7 +68,8 @@ object SqlTableTenantSuite : Suite() {
                 .shouldBeRight()
             memory.calls.single().sql shouldBe "insert into people (tenant_id, name) values ($CALL, ?), ($CALL, ?) " +
                 "on conflict (name) do update set name = " +
-                "(select max(name) from \"bookings\" where \"bookings\".tenant_id = $CALL)"
+                "(select max(name) from \"bookings\" where \"bookings\".tenant_id = $CALL)" +
+                " where people.tenant_id = $CALL"
         }
 
         test("one statement against a tenant table and an untenanted one keeps its id and its stored text") {

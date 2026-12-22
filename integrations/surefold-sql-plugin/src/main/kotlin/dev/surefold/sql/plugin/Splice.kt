@@ -159,7 +159,7 @@ private fun spliceStatement(tenant: Tenant, sql: String, ctes: Set<String>): Spl
         "select" -> spliceSelect(tenant, sql, tokens, ctes)
         "update" -> spliceUpdate(tenant, sql, tokens, ctes)
         "delete" -> spliceDelete(tenant, sql, tokens, ctes)
-        "insert" -> spliceInsert(tenant, sql, tokens, ctes)
+        "insert" -> spliceUpsert(tenant, sql, tokens, ctes)
         "with" -> spliceWith(tenant, sql, tokens, ctes)
         else -> Splice.Broken(UNNAMED)
     }
@@ -425,6 +425,34 @@ private fun spliceDelete(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
     if (names.isEmpty()) return Splice.Ready(sql)
     val edits = scopedEdits(tenant, sql, names) { inner -> predicateEdit(tenant, sql, tokens, parsed.cursor, inner) }
     return Splice.Ready(apply(sql, edits))
+}
+
+/** An insert, whose `do update` first gets the predicate: the row it conflicts with can be another tenant's. */
+private fun spliceUpsert(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: Set<String>): Splice {
+    val conflict = tokens.zipWithNext().indexOfLast { (on, next) -> on.isWord("on") && next.isWord("conflict") }
+    val action = if (conflict < 0) null else findWord(tokens, conflict, "do")?.plus(1)
+    if (action == null || tokens.getOrNull(action).isWord("nothing")) return spliceInsert(tenant, sql, tokens, ctes)
+    val target = findWord(tokens, 0, "into")?.let { parseItem(tokens, it + 1, columnList = true) } as? Item.Ready
+    val updates = tokens.getOrNull(action).isWord("update") && tokens.getOrNull(action + 1).isWord("set")
+    if (target == null || !updates) return unnamed(sql, tokens, action)
+    val own = listOf(target.name).stored(tenant, emptySet())
+    // In a do update, excluded is the row that was not inserted.
+    if (own.any { folded(it.qualifier) == "excluded" }) return unnamed(sql, tokens, 0)
+    val guarded = if (own.isEmpty()) sql else apply(sql, conflictEdits(tenant, sql, tokens, action + 1, own))
+    return spliceInsert(tenant, guarded, tokenize(guarded).orEmpty(), ctes)
+}
+
+/** The predicate in the `where` of the `do update set` whose `set` is at [set], before any `returning`. */
+private fun conflictEdits(
+    tenant: Tenant,
+    sql: String,
+    tokens: List<Tok>,
+    set: Int,
+    own: List<Named>,
+): List<Pair<Int, String>> {
+    val end = findWord(tokens, set, "returning") ?: tokens.size
+    val where = findWord(tokens, set, "where")?.takeIf { it < end } ?: end
+    return predicateEdit(tenant, sql, tokens, where, own)
 }
 
 private fun spliceInsert(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: Set<String>): Splice {
@@ -928,7 +956,7 @@ private fun isReserved(token: Tok): Boolean = token.keyword in RESERVED
 
 private fun usableAlias(token: Tok): Boolean = token.word && token.depth == 0 && !isReserved(token)
 
-private fun Tok.isWord(text: String): Boolean = depth == 0 && keyword == text
+private fun Tok?.isWord(text: String): Boolean = this != null && depth == 0 && keyword == text
 
 private fun Tok.symbol(text: String): Boolean = this.text == text && depth == 0
 
