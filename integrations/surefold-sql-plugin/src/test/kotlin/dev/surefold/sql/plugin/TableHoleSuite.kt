@@ -22,20 +22,6 @@ object TableHoleSuite : Suite() {
             }
         }
 
-        listOf(
-            "select id from \$table t where t.id = \$id",
-            "insert into \$table (id) values (\$id)",
-            "update \$table set name = \$id",
-            "delete from \$table where id = \$id",
-            "select * from jsonb_populate_record(null::\$table, \$id::jsonb)",
-        ).forEachIndexed { index, text ->
-            test("a table hole is refused in a tenant statement, by default and by name: $text") {
-                val needle = "a SqlTable hole needs Scope.Unscoped: the tenant predicate is not added for one"
-                refused("table-default-$index", questions(listOf(text), ""), "Questions.q0: $needle")
-                refused("table-tenant-$index", questions(listOf(text), ", Scope.Tenant"), "Questions.q0: $needle")
-            }
-        }
-
         test("a module with no tenant options takes a table hole without naming a scope") {
             val plain = ok("table-no-tenant", questions(listOf("select id from \$table"), ""), tenant = emptyList())
             plain.catalog.readText().contains("Questions.q0 select id from {table}") shouldBe true
@@ -126,7 +112,7 @@ private val REFUSED = listOf(
     "select '\uE0007\uE001' as marker, id from \$table",
 )
 
-private fun questions(texts: List<String>, scope: String): String {
+internal fun questions(texts: List<String>, scope: String): String {
     val body = texts.mapIndexed { index, text -> "    fun q$index(table: SqlTable, id: String) = sql(\"$text\"$scope)" }
     return snippet("$IMPORTS\nobject Questions {\n${body.joinToString("\n")}\n}")
 }
