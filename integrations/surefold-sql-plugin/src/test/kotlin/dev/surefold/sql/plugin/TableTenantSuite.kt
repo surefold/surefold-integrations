@@ -53,6 +53,12 @@ object TableTenantSuite : Suite() {
             val texts = listOf(
                 "select t.id from \$table t where t.name = E'x' /* a */ /* b */ or t.\\\"offset\\\" = 1",
                 "select t.id from people p join \$table t on (t.id = p.id)",
+                "select t.id from \$table t cross join lateral unnest(array[1]) as x(v) where t.id = '\u20AC\u00E9'",
+                "select t.id from \$table t where t.name like '/a/*' or t.name like '/b/*' /* c */",
+                "select t.id from \$table t where t.type = 'type e' or t.\u00E9 like 'a\\\\_%'",
+                "select t.id from \$table t where t.name = 'a\\rb' or t.\\\"\u20AC\\\" = 1",
+                "delete from \$table t returning t.id as join",
+                "select t.* from \$table t",
                 "select t.id from \$table t join unnest(\$id) as x(v) on x.v = t.id",
             )
             val catalog = ok("slot-harmless", questions(texts, "")).catalog.readText()
@@ -89,7 +95,9 @@ private const val CALL = "app.current_tenant()"
 
 private const val KEYWORD = "a keyword as a name"
 
-private const val ESCAPE = "a backslash beside an E'...' string"
+private const val CHARACTER = "a character past ASCII, other than a letter, in an unquoted name"
+
+private const val ESCAPE = "a backslash in an E'...' string"
 
 private const val COLUMNS = "a column list on a joined table's alias"
 
@@ -97,13 +105,17 @@ private const val COLUMNS = "a column list on a joined table's alias"
 private val MISREAD = listOf(
     "delete from \$table t where t.offset = 1 or t.id = \$id" to KEYWORD,
     "select t.id from \$table t where t . limit = 1 or t.id = \$id" to KEYWORD,
-    "delete from \$table where \u20AClimit = 1 or id = \$id" to KEYWORD,
-    "delete from \$table where limit\u20AC = 1 or id = \$id" to KEYWORD,
+    "delete from \$table where \u20AClimit = 1 or id = \$id" to CHARACTER,
+    "delete from \$table where limit\u20AC = 1 or id = \$id" to CHARACTER,
+    "delete from \$table t\u20AC using people t where t.id = 1" to CHARACTER,
+    "delete from \$table e\u0301 using people e where e.id = 1" to CHARACTER,
+    "delete from \$table \u20AC using people where people.id = 1" to CHARACTER,
+    "select id from \$table where rank(1) within group (order by id) > 1 or id = \$id" to "within group",
     "update \$table set name = \$id where nick = E'\\\\'' or nick <> e'\\\\''" to ESCAPE,
     "delete from \$table /* was: /* soft */ where id = 1 */" to "a comment inside a comment",
     "select t.id2 from people p join \$table t (tenant_id, id2) on true" to COLUMNS,
     "select p.id from \$table p join public.people as t (tenant_id, id2) on true" to COLUMNS,
-    "delete from \$table where id = 1 -- c\\r or true\\n" to "a carriage return with no line feed",
+    "delete from \$table where id = 1 -- c\\r or true\\n" to "a carriage return in a comment",
 )
 
 private val SPLICED = listOf(

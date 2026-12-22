@@ -84,36 +84,58 @@ internal fun tableProblem(marked: String, count: Int, unscoped: Boolean): String
 /** What Postgres reads differently from [tokenize], which could leave the added predicate out of force. */
 private fun misread(marked: String): String? {
     val tokens = tokenize(marked).orEmpty()
-    return when {
-        tokens.indices.any { keywordAsName(marked, tokens, it) } -> "a keyword as a name"
-        ESCAPE_STRING.containsMatchIn(marked) && '\\' in marked -> "a backslash beside an E'...' string"
-        NESTED_COMMENT.containsMatchIn(marked) -> "a comment inside a comment"
-        LONE_RETURN.containsMatchIn(marked) -> "a carriage return with no line feed"
+    return misreadText(marked) ?: when {
+        tokens.spans() != tokenize(marked.map(::asPostgresReads).joinToString("")).orEmpty().spans() ->
+            "a character past ASCII, other than a letter, in an unquoted name"
+
+        tokens.indices.any { tokens[it].text.lowercase() in KEYWORDS && followsDot(marked, tokens, it) } ->
+            "a keyword as a name"
+
+        tokens.zipWithNext().any { (within, group) ->
+            within.text.equals("within", true) && group.text.equals("group", true)
+        } -> "within group"
+
         tokens.indices.any { renamesColumns(tokens, it) } -> "a column list on a joined table's alias"
+
         else -> null
     }
 }
 
-private val ESCAPE_STRING = Regex("(?i)\\be'")
+private val KEYWORDS = RESERVED + AFTER_WHERE
 
-private val NESTED_COMMENT = Regex("""/\*(?:(?!\*/)[\s\S])*?/\*""")
+/** A string, quoted name or comment, where [tokenize] sees one. */
+private val LEXEME = Regex("""'(?:[^']++|'')*+'|"[^"]*"|--[^\n]*|/\*[\s\S]*?\*/""")
 
-private val LONE_RETURN = Regex("\r(?!\n)")
+private val ESCAPE_PREFIX = Regex("(?i)(?<![a-z0-9_])e$")
 
-private const val LAST_ASCII = '\u007F'
-
-/** `t.offset`, or a word Postgres reads as longer: any character past ASCII is part of a name there. */
-private fun keywordAsName(marked: String, tokens: List<Tok>, at: Int): Boolean {
-    val token = tokens[at]
-    val touching = listOfNotNull(marked.getOrNull(token.start - 1), marked.getOrNull(token.end))
-    return token.text.lowercase() in RESERVED + AFTER_WHERE &&
-        (tokens.getOrNull(at - 1)?.text == "." || touching.any { it > LAST_ASCII })
+private fun misreadText(marked: String): String? = LEXEME.findAll(marked).firstNotNullOfOrNull { found ->
+    val text = found.value
+    val escapes = text.startsWith("'") && '\\' in text &&
+        ESCAPE_PREFIX.containsMatchIn(marked.substring(0, found.range.first).takeLast(2))
+    when {
+        escapes -> "a backslash in an E'...' string"
+        text.startsWith("/*") && text.indexOf("/*", 2) > 0 -> "a comment inside a comment"
+        text.startsWith("--") && '\r' in text.dropLast(1) -> "a carriage return in a comment"
+        else -> null
+    }
 }
+
+private fun List<Tok>.spans(): List<Pair<Int, Int>> = map { it.start to it.end }
+
+/** Whether [at] is the `offset` of `t.offset`, and not the `from` of `t.* from`. */
+private fun followsDot(marked: String, tokens: List<Tok>, at: Int): Boolean {
+    val dot = tokens.getOrNull(at - 1)?.takeIf { it.text == "." } ?: return false
+    return !marked.substring(dot.end, tokens[at].start).trimStart().startsWith("*")
+}
+
+/** Every character past ASCII is part of a name to Postgres, as a letter is to [tokenize]. */
+private fun asPostgresReads(char: Char): Char = if (char > '\u007F' && char !in HOLE_OPEN..HOLE_CLOSE) 'x' else char
 
 /** `join orders t (tenant_id, …)`, where the tenant column's name is given to another column. */
 private fun renamesColumns(tokens: List<Tok>, at: Int): Boolean {
     if (!tokens[at].text.equals("join", true)) return false
-    val named = (at + 2..tokens.size step 2).first { tokens.getOrNull(it)?.text != "." }
+    val table = if (tokens.getOrNull(at + 1)?.text.equals("lateral", true)) at + 2 else at + 1
+    val named = generateSequence(table + 1) { it + 2 }.first { tokens.getOrNull(it)?.text != "." }
     val alias = if (tokens.getOrNull(named)?.text.equals("as", true)) named + 1 else named
     val word = tokens.getOrNull(alias) ?: return false
     return word.word && word.text.lowercase() !in RESERVED && tokens.getOrNull(alias + 1)?.text == "("
@@ -137,22 +159,22 @@ private fun namesTable(sql: String, tokens: List<Tok>, at: Int): Boolean {
     val gap = sql.substring(before.end, tokens[at].start)
     val word = before.text.lowercase()
     val placed = if (gap.isBlank()) word in TABLE_WORD else word == "null" && gap.trim() == "::"
-    return placed && isKeyword(tokens, at - 1, word) && standsAlone(sql, tokens, at, word == "into")
+    return placed && isKeyword(sql, tokens, at - 1, word) && standsAlone(sql, tokens, at, word == "into")
 }
 
 /**
  * Whether [word] at [at] opens a table position: `p.into` is a column, `extract(year from …)` and
  * `is distinct from …` take a value, and an `update` that starts no statement is a column or a row lock.
  */
-private fun isKeyword(tokens: List<Tok>, at: Int, word: String): Boolean {
+private fun isKeyword(sql: String, tokens: List<Tok>, at: Int, word: String): Boolean {
     val group = (at downTo 0).firstOrNull { tokens[it].text == "(" && tokens[it].depth < tokens[at].depth }
     val start = if (group == null) 0 else group + 1
     val first = tokens[start].text.lowercase()
     val before = tokens.getOrNull(at - 1)?.text?.lowercase()
     return when (word) {
-        "from" -> first in STATEMENT_START && before != "distinct" && before != "."
+        "from" -> first in STATEMENT_START && before != "distinct" && !followsDot(sql, tokens, at)
         "update" -> at == start || (first == "with" && before == ")")
-        else -> before != "."
+        else -> !followsDot(sql, tokens, at)
     }
 }
 

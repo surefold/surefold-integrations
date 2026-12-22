@@ -65,6 +65,7 @@ private const val MISPLACED =
     "a SqlTable hole goes only where a table is named: after from, join, into or update, or in null::"
 
 private val ACCEPTED = listOf(
+    "select t.* from \$table t",
     "select to_jsonb(t)::text as row from \$table t limit 1",
     "select a.id from people a join \$table b on b.id = a.id where a.id = \$id",
     "insert into \$table select * from jsonb_populate_record(null::\$table, \$id::jsonb)",
