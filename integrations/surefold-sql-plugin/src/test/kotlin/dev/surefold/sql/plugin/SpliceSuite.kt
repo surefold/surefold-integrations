@@ -525,6 +525,7 @@ object SpliceSuite : Suite() {
                 "on conflict (id) do update set n = 1 where ${t("c")}"
             refused("insert into a (id) values (?) on conflict (id) do select returning id")
             refused("insert into a (id) values (?) on conflict (id) do")
+            refused("insert into a as Excluded (id) values (?) on conflict (id) do update set n = 1")
             spliced("insert into users (id) values (?) on conflict (id) do update set n = 1", LISTED) shouldBe
                 "insert into users (id) values (?) on conflict (id) do update set n = 1"
         }

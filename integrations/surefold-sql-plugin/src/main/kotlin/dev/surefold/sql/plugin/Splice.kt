@@ -431,11 +431,13 @@ private fun spliceDelete(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: S
 private fun spliceUpsert(tenant: Tenant, sql: String, tokens: List<Tok>, ctes: Set<String>): Splice {
     val conflict = tokens.zipWithNext().indexOfLast { (on, next) -> on.isWord("on") && next.isWord("conflict") }
     val action = if (conflict < 0) null else findWord(tokens, conflict, "do")?.plus(1)
-    if (action == null || tokens.getOrNull(action).isKeyword("nothing")) return spliceInsert(tenant, sql, tokens, ctes)
+    if (action == null || tokens.getOrNull(action).isWord("nothing")) return spliceInsert(tenant, sql, tokens, ctes)
     val target = findWord(tokens, 0, "into")?.let { parseItem(tokens, it + 1, columnList = true) } as? Item.Ready
-    val updates = tokens.getOrNull(action).isKeyword("update") && tokens.getOrNull(action + 1).isKeyword("set")
+    val updates = tokens.getOrNull(action).isWord("update") && tokens.getOrNull(action + 1).isWord("set")
     if (target == null || !updates) return unnamed(sql, tokens, action)
     val own = listOf(target.name).stored(tenant, emptySet())
+    // In a do update, excluded is the row that was not inserted.
+    if (own.any { folded(it.qualifier) == "excluded" }) return unnamed(sql, tokens, 0)
     val guarded = if (own.isEmpty()) sql else apply(sql, conflictEdits(tenant, sql, tokens, action + 1, own))
     return spliceInsert(tenant, guarded, tokenize(guarded).orEmpty(), ctes)
 }
@@ -954,9 +956,7 @@ private fun isReserved(token: Tok): Boolean = token.keyword in RESERVED
 
 private fun usableAlias(token: Tok): Boolean = token.word && token.depth == 0 && !isReserved(token)
 
-private fun Tok.isWord(text: String): Boolean = depth == 0 && keyword == text
-
-private fun Tok?.isKeyword(text: String): Boolean = this != null && isWord(text)
+private fun Tok?.isWord(text: String): Boolean = this != null && depth == 0 && keyword == text
 
 private fun Tok.symbol(text: String): Boolean = this.text == text && depth == 0
 
