@@ -42,7 +42,7 @@ object SqlTableHoleSuite : Suite() {
             val names = listOf(BOOKINGS, PLANS).map { TableSql.names(it).frag }
             names.map { it.id }.distinct() shouldBe listOf(QueryId("TableSql.names"))
             names.map { it.sql }.distinct() shouldBe listOf("select t.name from {table} t where t.name <> '{table}'")
-            names.map { it.text } shouldBe listOf(
+            names.map { it.sent().text } shouldBe listOf(
                 "select t.name from \"bookings\" t where t.name <> '{table}'",
                 "select t.name from \"public\".\"plans\" t where t.name <> '{table}'",
             )

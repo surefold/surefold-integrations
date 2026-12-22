@@ -14,12 +14,14 @@ import java.sql.Statement
 
 /**
  * One bound value: [write] starts at a 1-based index and covers [placeholders] slots. A [table] is written into the
- * statement's text instead, over the [TABLE_SLOT] at [at], so its bind covers no slot.
+ * statement's text instead, over the [TABLE_SLOT] at [at], so its bind covers no slot. [predicate] is where
+ * the tenant predicate added for that table stands.
  */
 class Bind(
     val placeholders: Int,
     val table: SqlTable? = null,
     val at: Int? = null,
+    val predicate: IntRange? = null,
     val write: (PreparedStatement, Int) -> Unit,
 )
 
@@ -34,22 +36,31 @@ class Frag internal constructor(
     val sql: String,
     private val binds: List<Bind>,
     private val batchCodec: DbCodec<Any?>?,
-    tuple: IntRange? = null,
+    private val tuple: IntRange? = null,
 ) {
     val slots: Int = binds.sumOf { it.placeholders }
 
-    private val tables: List<Pair<Int, String>> =
-        binds.mapNotNull { bind -> bind.table?.let { table -> bind.at?.let { it to table.checked() } } }
-
-    /** What the database is sent: [sql] with each table's name over its slot, last first so the offsets hold. */
-    internal val text: String = tables.sortedByDescending { it.first }.fold(sql) { text, (at, name) ->
-        text.replaceRange(at, at + TABLE_SLOT.length, name)
+    private val tables: List<TableUse> = binds.mapNotNull { bind ->
+        bind.table?.let { table -> bind.at?.let { TableUse(table.checked(), table.listed, it, bind.predicate) } }
     }
 
-    /** The `values` tuple in [text], moved by the names written before it. */
-    internal val tuple: IntRange? = tuple?.let { range ->
-        val moved = tables.filter { it.first < range.first }.sumOf { it.second.length - TABLE_SLOT.length }
-        range.first + moved..range.last + moved
+    /**
+     * What the database is sent now. A table keeps its tenant predicate unless the catalog that declares this
+     * statement lists it as untenanted, so it is kept too while no catalog is loaded.
+     */
+    internal fun sent(): Sent {
+        if (tables.isEmpty()) return Sent(sql, tuple)
+        val untenanted = QueryRegistry.untenanted(id, sql)
+        val edits = tables.flatMap { it.edits(sql, it.listed in untenanted) }
+        // Last first, so the offsets hold.
+        val text = edits.sortedByDescending { (at, _) -> at.first }
+            .fold(sql) { text, (at, written) -> text.replaceRange(at, written) }
+        val moved = tuple?.let { range ->
+            val shift = edits.filter { (at, _) -> at.first < range.first }
+                .sumOf { (at, written) -> written.length - (at.last - at.first + 1) }
+            range.first + shift..range.last + shift
+        }
+        return Sent(text, moved)
     }
 
     internal fun bind(statement: PreparedStatement) {
@@ -66,6 +77,24 @@ class Frag internal constructor(
         @Suppress("UNCHECKED_CAST")
         return (codec as DbCodec<A>).right()
     }
+}
+
+/** The [text] a statement is prepared with, and the `values` tuple in it. */
+internal class Sent(val text: String, val tuple: IntRange?)
+
+private class TableUse(val name: String, val listed: String, val at: Int, val predicate: IntRange?) {
+    /** The name over the slot, and over the one its predicate opens with; an untenanted table's predicate is `true`. */
+    fun edits(sql: String, untenanted: Boolean): List<Pair<IntRange, String>> {
+        val named = listOf(slotAt(at) to name)
+        return when {
+            predicate == null -> named
+            untenanted -> named + (predicate to "true")
+            sql.startsWith(TABLE_SLOT, predicate.first) -> named + (slotAt(predicate.first) to name)
+            else -> named
+        }
+    }
+
+    private fun slotAt(start: Int): IntRange = start until start + TABLE_SLOT.length
 }
 
 /** What the compiler plugin emits. A hand-written call site uses [sql] instead. */

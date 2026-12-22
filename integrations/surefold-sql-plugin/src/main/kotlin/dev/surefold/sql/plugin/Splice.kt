@@ -6,7 +6,7 @@ package dev.surefold.sql.plugin
  * ignored. It is a denylist: a table it does not name is spliced, and fails at runtime if it has no [column].
  */
 internal class Tenant(val column: String, val predicate: String, untenanted: Collection<String> = emptyList()) {
-    private val untenanted = untenanted.map { it.lowercase() }.toSet()
+    val untenanted: Set<String> = untenanted.map { it.lowercase() }.toSet()
 
     fun scopes(table: String): Boolean = table.lowercase() !in untenanted
 }
@@ -183,6 +183,7 @@ private fun tokenAt(sql: String, index: Int, depth: Int, acc: List<Tok>): Step? 
     val char = sql[index]
     return when {
         SLOT.matchesAt(sql, index) -> slot(sql, index, depth, acc)
+        PREDICATE_MARK.matchesAt(sql, index) -> Step(sql.indexOf(PREDICATE_NAMED, index) + 1, depth, acc)
         startsWord(char) -> word(sql, index, depth, acc)
         char.isWhitespace() -> Step(index + 1, depth, acc)
         char.isDigit() -> Step(numberEnd(sql, index), depth, acc)
@@ -339,7 +340,7 @@ private fun spliceArms(tenant: Tenant, sql: String, tokens: List<Tok>, cut: Int,
 /** The refusal for an item the plugin cannot name, quoting the statement from where that item starts. */
 private fun unnamed(sql: String, tokens: List<Tok>, at: Int): Splice.Broken {
     val start = tokens.getOrNull(at)?.start ?: return Splice.Broken(UNNAMED)
-    val rest = sql.substring(start).replace(Regex("""\s+"""), " ")
+    val rest = unmarked(sql.substring(start)).replace(Regex("""\s+"""), " ")
     val quoted = if (rest.length > QUOTED) rest.take(QUOTED) + "..." else rest
     return Splice.Broken("$UNNAMED: $quoted")
 }
@@ -680,7 +681,10 @@ private fun clauseStart(sql: String, tokens: List<Tok>, cursor: Int): Int =
     tokens.getOrNull(cursor)?.start ?: sql.length
 
 private fun predicate(tenant: Tenant, names: List<Named>): String =
-    names.joinToString(" and ") { "${it.qualifier}.${tenant.column} = ${tenant.predicate}" }
+    names.joinToString(" and ") { name ->
+        val text = "${name.qualifier}.${tenant.column} = ${tenant.predicate}"
+        if (SLOT.matches(name.table)) markedPredicate(name.table.drop(1).dropLast(1), text) else text
+    }
 
 private fun List<Named>.stored(tenant: Tenant, ctes: Set<String>): List<Named> = filter { name ->
     !name.function && tenant.scopes(name.table) &&

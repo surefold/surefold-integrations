@@ -4,7 +4,9 @@ package dev.surefold.sql
  * Rewritten by the compiler plugin into a prepared statement. [scope] is a constant, or left out for the module's
  * default (see [Scope]): tenant statements gain the plugin's tenant predicate, and [Scope.Unscoped] leaves the text
  * alone. A [SqlTable] hole names the statement's table at run time, after `from`, `join`, `into` or `update` or in
- * `null::`, and for now only in an unscoped statement. Reaching this function throws before any prepare.
+ * `null::`. In a tenant statement that table gains the predicate too, unless it is one the module's catalog, loaded by
+ * [QueryRegistry.loadInstalled], lists as untenanted; writing into one needs [Scope.Unscoped]. Reaching this function
+ * throws before any prepare.
  */
 fun sql(text: String, scope: Scope? = null): Frag = text.run { scope.run { unrewritten() } }
 

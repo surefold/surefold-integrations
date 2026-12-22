@@ -26,6 +26,8 @@ tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileTestKotlin"
         "plugin:dev.surefold.sql:tenantColumn=tenant_id",
         "-P",
         "plugin:dev.surefold.sql:tenantPredicate=app.current_tenant()",
+        "-P",
+        "plugin:dev.surefold.sql:untenantedTable=public.plans",
     )
     // Declared so a compile restored from the build cache restores the catalog the tests read.
     outputs.dir(testCatalogDir).withPropertyName("sqlTestCatalog")

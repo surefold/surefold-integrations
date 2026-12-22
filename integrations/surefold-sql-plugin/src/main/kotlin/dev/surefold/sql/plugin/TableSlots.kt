@@ -8,6 +8,17 @@ private const val MISPLACED =
 
 internal val SLOT = Regex("$HOLE_OPEN\\d+$HOLE_CLOSE")
 
+private const val INTO_SLOT = "writing into a SqlTable needs Scope.Unscoped: the plugin adds no tenant to it"
+
+private const val PREDICATE_OPEN = '\uE002'
+
+internal const val PREDICATE_NAMED = '\uE003'
+
+private const val PREDICATE_CLOSE = "$PREDICATE_OPEN$PREDICATE_NAMED"
+
+/** Around a predicate the splice added: `OPEN 0 NAMED` before it, and the same with no number after it. */
+internal val PREDICATE_MARK = Regex("$PREDICATE_OPEN\\d*$PREDICATE_NAMED")
+
 private val TABLE_WORD = setOf("from", "join", "into", "update")
 
 internal val STATEMENT_START = setOf("select", "insert", "update", "delete", "with")
@@ -15,54 +26,92 @@ internal val STATEMENT_START = setOf("select", "insert", "update", "delete", "wi
 /** A table hole while the plugin works on the text: a word no statement can hold, so it is never the author's. */
 internal fun tableSlot(number: Int): String = "$HOLE_OPEN$number$HOLE_CLOSE"
 
-/** The text the catalog stores, and where each table slot starts in it, in the order of the holes. */
-internal class Template(val sql: String, val slots: List<Int>)
+/** [text] as the added tenant predicate of table slot [number], marked so its place in the stored text is known. */
+internal fun markedPredicate(number: String, text: String): String =
+    "$PREDICATE_OPEN$number$PREDICATE_NAMED$text$PREDICATE_CLOSE"
+
+/** The text the catalog stores, and its table slots in the order of the holes. */
+internal class Template(val sql: String, val slots: List<TableSlot>)
+
+/** Where a slot starts in the stored text, and the [predicate] added for it, from its qualifier to its end. */
+internal class TableSlot(val at: Int, val predicate: IntRange?)
 
 internal fun template(marked: String, count: Int): Template {
     if (count == 0) return Template(marked, emptyList())
-    val found = SLOT.findAll(marked).toList()
-    val starts = found.runningFold(0) { shift, slot -> shift + TABLE_SLOT.length - slot.value.length }
-    return Template(marked.replace(SLOT, TABLE_SLOT), found.zip(starts) { slot, shift -> slot.range.first + shift })
+    fun stored(at: Int) = unmarked(marked.substring(0, at)).length
+    return Template(
+        unmarked(marked),
+        List(count) { number ->
+            val predicate = predicates(marked, number).singleOrNull()
+            TableSlot(stored(holeAt(marked, number)), predicate?.let { stored(it.first) until stored(it.last + 1) })
+        },
+    )
+}
+
+/** Marked text as the catalog stores it, which is also how a refusal quotes it. */
+internal fun unmarked(text: String): String = text.replace(PREDICATE_MARK, "").replace(SLOT, TABLE_SLOT)
+
+/** Where the author's hole is, and not the same slot naming its table in the predicate the splice added. */
+private fun holeAt(marked: String, number: Int): Int =
+    Regex("(?<!$PREDICATE_NAMED)${tableSlot(number)}").find(marked)?.range?.first ?: error("table slot $number is lost")
+
+private fun predicates(marked: String, number: Int): List<IntRange> =
+    Regex("$PREDICATE_OPEN$number$PREDICATE_NAMED[^$PREDICATE_OPEN]*$PREDICATE_CLOSE").findAll(marked)
+        .map { it.range }.toList()
+
+/** [spliceTenant] for a statement with [count] table holes, refused unless each table it reads got its predicate. */
+internal fun spliceTables(tenant: Tenant, marked: String, count: Int): Splice {
+    val spliced = spliceTenant(tenant, marked)
+    val missed = spliced is Splice.Ready && !(0 until count).all { scoped(spliced.sql, it) }
+    return if (missed) Splice.Broken("the tenant predicate cannot be added for a SqlTable hole here") else spliced
+}
+
+/** A cast names a type and reads no rows. A predicate that landed in a comment or a string has no token. */
+private fun scoped(marked: String, number: Int): Boolean {
+    if (marked.substring(0, holeAt(marked, number)).trimEnd().endsWith("::")) return true
+    val start = predicates(marked, number).singleOrNull()?.let { marked.indexOf(PREDICATE_NAMED, it.first) + 1 }
+    return start != null && tokenize(marked).orEmpty().any { it.start == start }
 }
 
 /** Why a statement cannot take its [count] table holes, or null when it can. */
 internal fun tableProblem(marked: String, count: Int, unscoped: Boolean): String? = when {
     count == 0 -> null
-    !unscoped -> "a SqlTable hole needs Scope.Unscoped: the tenant predicate is not added for one"
     !slotsNameTables(marked, count) -> MISPLACED
+    unscoped -> null
+    writesIntoSlot(marked) -> INTO_SLOT
     else -> null
 }
+
+private fun writesIntoSlot(marked: String): Boolean = tokenize(marked).orEmpty()
+    .zipWithNext().any { (before, slot) -> slot.text.startsWith(HOLE_OPEN) && before.text.equals("into", true) }
 
 /** Whether all [count] slots of [marked] name a table. One in a string, a quoted name or a comment is no token. */
 private fun slotsNameTables(marked: String, count: Int): Boolean {
     val tokens = tokenize(marked) ?: return false
     val slots = tokens.indices.filter { tokens[it].text.startsWith(HOLE_OPEN) }
     // The author's own private-use characters, even in a string, would be written over as a slot: they are counted.
-    return slots.size == count && marked.count { it == HOLE_OPEN } == count &&
+    val forged = marked.count { it == HOLE_OPEN } != count || PREDICATE_MARK.containsMatchIn(marked)
+    return slots.size == count && !forged &&
         slots.all { namesTable(marked, tokens, it) }
 }
 
 private fun namesTable(sql: String, tokens: List<Tok>, at: Int): Boolean {
     val before = tokens.getOrNull(at - 1) ?: return false
     val gap = sql.substring(before.end, tokens[at].start)
-    val word = before.text.lowercase()
+    val word = before.keyword
     val placed = if (gap.isBlank()) word in TABLE_WORD else word == "null" && gap.trim() == "::"
     return placed && isKeyword(tokens, at - 1, word) && standsAlone(sql, tokens, at, word == "into")
 }
 
-/**
- * Whether [word] at [at] opens a table position: `p.into` is a column, `extract(year from …)` and
- * `is distinct from …` take a value, and an `update` that starts no statement is a column or a row lock.
- */
+/** Whether [word] at [at] opens a table position: `extract(year from …)` takes a value, `for update` locks rows. */
 private fun isKeyword(tokens: List<Tok>, at: Int, word: String): Boolean {
     val group = (at downTo 0).firstOrNull { tokens[it].text == "(" && tokens[it].depth < tokens[at].depth }
     val start = if (group == null) 0 else group + 1
-    val first = tokens[start].text.lowercase()
-    val before = tokens.getOrNull(at - 1)?.text?.lowercase()
+    val first = tokens[start].keyword
     return when (word) {
-        "from" -> first in STATEMENT_START && before != "distinct" && before != "."
-        "update" -> at == start || (first == "with" && before == ")")
-        else -> before != "."
+        "from" -> first in STATEMENT_START
+        "update" -> at == start || (first == "with" && tokens.getOrNull(at - 1)?.text == ")")
+        else -> true
     }
 }
 

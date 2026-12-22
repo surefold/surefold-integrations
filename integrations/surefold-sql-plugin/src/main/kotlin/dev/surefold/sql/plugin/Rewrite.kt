@@ -92,6 +92,9 @@ internal class SqlRewriter(
     private val counts = HashMap<IrSymbol, Int>()
     private val anonymous = HashMap<IrSymbol, String>()
     private val entries = ArrayList<Pair<String, String>>()
+
+    /** What the catalog lists: nothing until a tenant statement has a table hole, the only reader of the list. */
+    private var untenanted: Set<String> = emptySet()
     private val problems = ArrayList<String>()
 
     fun note(module: IrModuleFragment) {
@@ -130,7 +133,7 @@ internal class SqlRewriter(
             return
         }
         file.parentFile?.mkdirs()
-        file.writeText(encodeCatalog(entries))
+        file.writeText(encodeCatalog(entries, untenanted))
     }
 
     /** Kept unchanged after a failed round: the earlier index is still true of the classes on disk. */
@@ -219,8 +222,9 @@ internal class SqlRewriter(
         val tables = slots.count { it is Slot.Table }
         val tableProblem = tableProblem(rendered, tables, scope is ScopeChoice.Unscoped)
         if (!singleCommand(rendered, tableProblem, id, data.file, call)) return null
-        val finished = finish(scope, rendered, id, data.file, call) ?: return null
-        val template = template(finished, tables)
+        val finished = finish(scope, rendered, tables, dialect)
+        if (finished is Splice.Broken) report(data.file, call, "$id: ${finished.message}")
+        val template = template((finished as? Splice.Ready ?: return null).sql, tables)
         val sql = template.sql
         val values = slots.filterIsInstance<Slot.Value>()
         val batch = when (val choice = batchPlan(call, values, id, data.file)) {
@@ -229,6 +233,7 @@ internal class SqlRewriter(
             is BatchChoice.Ready -> choice.plan
         }
         if (!claim(id, sql, data.file, call)) return null
+        if (template.slots.any { it.predicate != null }) untenanted = tenant?.untenanted.orEmpty()
         return Statement(id, template, slots, batch, if (batch == null) null else valuesTuple(sql, tenant))
     }
 
@@ -254,26 +259,6 @@ internal class SqlRewriter(
             problem != null -> null
             named == "Unscoped" -> ScopeChoice.Unscoped
             else -> tenant?.let { ScopeChoice.Spliced(it) } ?: ScopeChoice.Unscoped
-        }
-    }
-
-    private fun finish(scope: ScopeChoice, rendered: String, id: String, file: IrFile?, call: IrCall): String? {
-        if (!dialect.returning && hasReturning(rendered)) {
-            report(file, call, "$id: the ${dialect.optionName} dialect has no returning")
-            return null
-        }
-        if (scope !is ScopeChoice.Spliced) return rendered
-        if (!dialect.tenantScope) {
-            report(file, call, "$id: the ${dialect.optionName} dialect has no tenant scope; name Scope.Unscoped")
-            return null
-        }
-        return when (val spliced = spliceTenant(scope.tenant, rendered)) {
-            is Splice.Ready -> spliced.sql
-
-            is Splice.Broken -> {
-                report(file, call, "$id: ${spliced.message}")
-                null
-            }
         }
     }
 
@@ -775,10 +760,25 @@ private fun Slot.Value.bind(emit: Emit, symbols: Symbols): IrExpression? {
     return emit.call(symbols.bind, listOf(codec, source.deepCopyWithoutPatchingParents()), type = source.type)
 }
 
-private fun Slot.Table.bind(emit: Emit, symbols: Symbols, template: Template): IrExpression? = emit.call(
-    symbols.tableBind,
-    listOf(source.deepCopyWithoutPatchingParents(), emit.int(template.slots[number])),
-)
+private fun Slot.Table.bind(emit: Emit, symbols: Symbols, template: Template): IrExpression? {
+    val slot = template.slots[number]
+    val common = listOf(source.deepCopyWithoutPatchingParents(), emit.int(slot.at))
+    val predicate = slot.predicate ?: return emit.call(symbols.tableBind, common)
+    return emit.call(symbols.tenantTableBind, common + emit.int(predicate.first) + emit.int(predicate.last + 1))
+}
+
+/** The statement as [scope] and [dialect] take it, or why they do not. */
+private fun finish(scope: ScopeChoice, rendered: String, tables: Int, dialect: PluginDialect): Splice = when {
+    !dialect.returning && hasReturning(rendered) ->
+        Splice.Broken("the ${dialect.optionName} dialect has no returning")
+
+    scope !is ScopeChoice.Spliced -> Splice.Ready(rendered)
+
+    !dialect.tenantScope ->
+        Splice.Broken("the ${dialect.optionName} dialect has no tenant scope; name Scope.Unscoped")
+
+    else -> spliceTables(scope.tenant, rendered, tables)
+}
 
 /** It gets no codec of the plugin's own: one would make a table of any text a row holds, past `SqlTable.of`. */
 private fun IrType.isSqlTable(): Boolean = classFqName?.asString() == "dev.surefold.sql.SqlTable"
