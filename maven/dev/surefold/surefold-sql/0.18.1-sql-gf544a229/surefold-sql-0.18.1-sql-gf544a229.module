@@ -1,0 +1,130 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-sql",
+    "version": "0.18.1-sql-gf544a229",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-stream",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-sql-0.18.1-sql-gf544a229.jar",
+          "url": "surefold-sql-0.18.1-sql-gf544a229.jar",
+          "size": 169528,
+          "sha512": "d1bc311ca511e8c9b1f35863e6c95e1cf192d8e11e19de24f1929a47967e957aef7777006e6b443c0b8a0c26e25aaaaa554cf2ab6cf8d99c96bdb7b32fa6145c",
+          "sha256": "1a04a846ad0edd1bddcd342e31277ff4530a106b2f78173dda7747f80260d240",
+          "sha1": "b7afc3368d9a2704456e703b6c6cf16d0985e1d2",
+          "md5": "fa0c0bfd352a3a3fb85a449c6599d156"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-stream",
+          "version": {
+            "requires": "0.18.3-core-gc138e96a"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-sql-0.18.1-sql-gf544a229.jar",
+          "url": "surefold-sql-0.18.1-sql-gf544a229.jar",
+          "size": 169528,
+          "sha512": "d1bc311ca511e8c9b1f35863e6c95e1cf192d8e11e19de24f1929a47967e957aef7777006e6b443c0b8a0c26e25aaaaa554cf2ab6cf8d99c96bdb7b32fa6145c",
+          "sha256": "1a04a846ad0edd1bddcd342e31277ff4530a106b2f78173dda7747f80260d240",
+          "sha1": "b7afc3368d9a2704456e703b6c6cf16d0985e1d2",
+          "md5": "fa0c0bfd352a3a3fb85a449c6599d156"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-sql-0.18.1-sql-gf544a229-sources.jar",
+          "url": "surefold-sql-0.18.1-sql-gf544a229-sources.jar",
+          "size": 24082,
+          "sha512": "c40f505afc60896d5310f04bcbe1b3ce8f9109b5b69862d186cf64b7c47ef8c5998f554923f6fd7154d034c721219c632bb39d8065cfc721aed031e4a19b1021",
+          "sha256": "0483718f95e33cd183b76e56a3c069f98dc25b374e4dbedb4af895cc611a3e6e",
+          "sha1": "6285465db69439658b2c2ce40257b11cb46e8d45",
+          "md5": "8b22ea32acf921a049cdcac4b1791a27"
+        }
+      ]
+    }
+  ]
+}

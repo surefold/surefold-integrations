@@ -1,0 +1,123 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "dev.surefold",
+    "module": "surefold-jdbc-otel",
+    "version": "0.18.1-sql-gf544a229",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "dev.surefold",
+          "module": "surefold-otel",
+          "version": {
+            "requires": "0.18.1-sql-gf544a229"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-jdbc-otel-0.18.1-sql-gf544a229.jar",
+          "url": "surefold-jdbc-otel-0.18.1-sql-gf544a229.jar",
+          "size": 40875,
+          "sha512": "e0644098baec8cf86457d29e129dd4b2370ebc1aa4631b462d5fa825acdf714c901064081e2a4d5b4e0bf1d64ffebeda31512d8b3e2b910c2e5ba43f7a67846a",
+          "sha256": "8378ff2a10e856e7b4cbe548a5510d5cb5be96f2a8826a204418d9f7bc6cab50",
+          "sha1": "68fd21683ea4e9f4169c0925d25ca2ab3842261f",
+          "md5": "b9094d650e44c528e24016503cef83dd"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "io.opentelemetry.instrumentation",
+          "module": "opentelemetry-jdbc",
+          "version": {
+            "requires": "2.33.1-alpha"
+          }
+        },
+        {
+          "group": "dev.surefold",
+          "module": "surefold-otel",
+          "version": {
+            "requires": "0.18.1-sql-gf544a229"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.5.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "surefold-jdbc-otel-0.18.1-sql-gf544a229.jar",
+          "url": "surefold-jdbc-otel-0.18.1-sql-gf544a229.jar",
+          "size": 40875,
+          "sha512": "e0644098baec8cf86457d29e129dd4b2370ebc1aa4631b462d5fa825acdf714c901064081e2a4d5b4e0bf1d64ffebeda31512d8b3e2b910c2e5ba43f7a67846a",
+          "sha256": "8378ff2a10e856e7b4cbe548a5510d5cb5be96f2a8826a204418d9f7bc6cab50",
+          "sha1": "68fd21683ea4e9f4169c0925d25ca2ab3842261f",
+          "md5": "b9094d650e44c528e24016503cef83dd"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "surefold-jdbc-otel-0.18.1-sql-gf544a229-sources.jar",
+          "url": "surefold-jdbc-otel-0.18.1-sql-gf544a229-sources.jar",
+          "size": 5931,
+          "sha512": "057c6dc74e837fd6c0d7655ec366b525e003ad8cbf42831a88ba5f6b64076da60c7cb1ceee7a5e2fe58b72ee6bfeaae61da3938d9e9e9be2587721ff56a9f02e",
+          "sha256": "774a44d9589667bb091bac795fd0f64363fdb9418d0092d469d6736f0476e4e2",
+          "sha1": "21b465acdd07103a98e46ead10cddce45d849c1b",
+          "md5": "d8c5c1c09433b4df8c6c5fd31dddfc25"
+        }
+      ]
+    }
+  ]
+}
