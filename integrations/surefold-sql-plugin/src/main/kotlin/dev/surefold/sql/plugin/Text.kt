@@ -1,6 +1,7 @@
 package dev.surefold.sql.plugin
 
-internal const val CATALOG_LIMIT = 2000
+/** One module may hold all that a process may: `REGISTRY_LIMIT` in surefold-sql, which bounds the metric's labels. */
+internal const val CATALOG_LIMIT = 4000
 
 internal val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
