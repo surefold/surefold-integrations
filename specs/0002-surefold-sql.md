@@ -97,8 +97,9 @@ Doorlist is splitting its store into Gradle modules, so one process now loads se
 
 1. **One id in two catalogs is refused at start, naming the id**, even when the SQL is the same: telemetry would
    count one module's statement as the other's. `loadInstalled` answers `query id <id> is in two catalogs`.
-2. **The registry holds at most 4,000 entries in a process.** Each id is a metric label. The plugin's limit of 2,000
-   stays, and is per catalog.
+2. **The registry holds at most 4,000 entries in a process.** Each id is a metric label. The plugin allows one catalog
+   the same 4,000 (2,000 until 24 December 2026): only the total bounds the labels, and the lower figure stopped a
+   module from compiling while its process had room.
 
 Not doing: no change to the catalog format, the plugin or `QueryRegistry.load`'s rule for different SQL under one id.
 

@@ -129,12 +129,13 @@ object SqlPluginSuite : Suite() {
             )
         }
 
-        test("a 301st declaration is over the catalog ceiling") {
-            val body = (0 until CATALOG_LIMIT + 1).joinToString("\n") { index ->
+        test("a module declares as many questions as a process may hold, and not one more") {
+            // Spec 0002: the registry holds at most 4,000 in a process, written here so that the two can't part unseen.
+            fun questions(count: Int) = (0 until count).joinToString("\n", "object Questions {\n", "\n}") { index ->
                 "    fun q$index() = sql(\"select 1\")"
             }
-            val over = "the catalog would exceed $CATALOG_LIMIT entries"
-            refused("ceiling", snippet("object Questions {\n$body\n}"), over)
+            ok("full", snippet(questions(4_000)))
+            refused("ceiling", snippet(questions(4_001)), "Questions.q4000: the catalog would exceed 4000 entries")
         }
 
         test("trimIndent, a constant identifier, a value class and a data class are rewritten") {
